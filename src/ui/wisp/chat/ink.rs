@@ -86,7 +86,64 @@ fn pen_opacity(age: f32) -> f32 {
     remaining * remaining * (3. - 2. * remaining)
 }
 
-type InkLayout = (TextLayout, ContentMask<Pixels>);
+struct InkLayout {
+    text: TextLayout,
+    mask: ContentMask<Pixels>,
+    #[cfg(target_os = "macos")]
+    system: std::rc::Weak<gpui::WindowTextSystem>,
+    #[cfg(target_os = "macos")]
+    run: gpui::TextRun,
+    #[cfg(target_os = "macos")]
+    updated: Option<std::sync::Arc<gpui::WrappedLineLayout>>,
+}
+
+// A staged reply has a fixed-width paragraph. Shape the actual new text
+// through GPUI, but leave the transcript, scroll position and layer alone
+// while the result fits exactly the same rows. A fresh measure replaces
+// this state, including on resize, font changes and scrolling.
+#[cfg(target_os = "macos")]
+impl InkLayout {
+    fn extend(&mut self, previous: usize, text: &str) -> Option<()> {
+        let system = self.system.upgrade()?;
+        let lines = self.text.line_layouts();
+        let [line] = lines.as_slice() else {
+            return None;
+        };
+        let current = self.updated.as_ref().unwrap_or(line);
+        if current.len() != previous {
+            return None;
+        }
+        let width = line.wrap_width?;
+        let raw = &line.unwrapped_layout;
+        if raw.runs.first()?.font_id != system.resolve_font(&self.run.font) {
+            return None;
+        }
+        self.run.len = text.len();
+        let shaped = system
+            .shape_text(
+                text.to_owned().into(),
+                raw.font_size,
+                std::slice::from_ref(&self.run),
+                Some(width),
+                None,
+            )
+            .ok()?;
+        let [next] = shaped.as_slice() else {
+            return None;
+        };
+        if next.ascent() != line.ascent()
+            || next.descent() != line.descent()
+            || next.wrap_boundaries != line.wrap_boundaries
+            || next.width().ceil() > self.text.bounds().size.width.ceil()
+        {
+            return None;
+        }
+        self.updated = Some(std::sync::Arc::clone(next));
+        #[cfg(feature = "visual-tests")]
+        smoke::INK_EXTENSIONS.set(smoke::INK_EXTENSIONS.get() + 1);
+        Some(())
+    }
+}
 #[cfg(not(target_family = "wasm"))]
 type PenFrame = (Point<Pixels>, Instant);
 #[derive(Default, Clone)]
@@ -169,8 +226,16 @@ impl Ink {
             .take(8)
             .take_while(|c| c.is_ascii_alphanumeric() || *c == b' ')
             .count();
-        self.prepared = Rc::from(&target[..(reply.len() + extra).min(4096)]);
-        true
+        let next = &target[..(reply.len() + extra).min(4096)];
+        let reused = !self.prepared.is_empty()
+            && next.starts_with(&*self.prepared)
+            && self
+                .layout
+                .borrow_mut()
+                .as_mut()
+                .is_some_and(|layout| layout.extend(self.prepared.len(), next).is_some());
+        self.prepared = Rc::from(next);
+        !reused
     }
 
     #[cfg(target_os = "macos")]
@@ -358,7 +423,18 @@ impl Ink {
             .child(div().opacity(0.).child(styled))
             .child(
                 canvas(
-                    move |_, w, _| *slot.borrow_mut() = Some((layout, w.content_mask())),
+                    move |_, w, _| {
+                        *slot.borrow_mut() = Some(InkLayout {
+                            text: layout,
+                            mask: w.content_mask(),
+                            #[cfg(target_os = "macos")]
+                            system: Rc::downgrade(w.text_system()),
+                            #[cfg(target_os = "macos")]
+                            run: w.text_style().to_run(0),
+                            #[cfg(target_os = "macos")]
+                            updated: None,
+                        });
+                    },
                     |_, _, _, _| (),
                 )
                 .absolute()
@@ -367,18 +443,19 @@ impl Ink {
     }
     #[cfg(target_family = "wasm")]
     pub(super) fn paint_web(&self, ms: u64, crew: Crew, w: &mut Window) {
-        if let Some((_, mask)) = self.layout.borrow().as_ref() {
+        if let Some(InkLayout { mask, .. }) = self.layout.borrow().as_ref() {
             w.with_content_mask(Some(*mask), |w| self.paint(ms, crew, Point::default(), w));
         }
     }
 
     fn paint(&self, ms: u64, crew: Crew, surface: Point<Pixels>, w: &mut impl InkPainter) {
         let view = self.layout.borrow();
-        let Some((layout, _)) = view.as_ref() else {
+        let Some(sheet) = view.as_ref() else {
             return;
         };
         let c = colors();
         let accent = mix(c.lilac, crew.color(), 58);
+        let layout = &sheet.text;
         let height = layout.line_height();
         let origin = layout.bounds().origin;
         let mut top = origin.y;
@@ -386,6 +463,8 @@ impl Ink {
         let times = self.times.borrow();
         let mut head = None;
         for line in layout.line_layouts() {
+            #[cfg(target_os = "macos")]
+            let line = sheet.updated.as_ref().unwrap_or(&line);
             let raw = &line.unwrapped_layout;
             let mut baseline = top + (height + raw.ascent - raw.descent) / 2.;
             let mut wrap = line.wrap_boundaries.iter().peekable();
@@ -516,7 +595,9 @@ impl Writing {
             pen_region(tip, self.ink.pen.get().map(|(from, _)| from), previous)
         } else {
             let view = self.ink.layout.borrow();
-            let (layout, mask) = view.as_ref()?;
+            let InkLayout {
+                text: layout, mask, ..
+            } = view.as_ref()?;
             layout.bounds().dilate(px(42.)).intersect(&mask.bounds)
         };
         let region = region.intersect(&Bounds::new(Point::default(), w.viewport_size()));
@@ -639,7 +720,7 @@ impl Chat {
                 }
                 if let Some(writing) = writing {
                     let mask = (!formatted)
-                        .then(|| ink.layout.borrow().as_ref().map(|(_, m)| *m))
+                        .then(|| ink.layout.borrow().as_ref().map(|layout| layout.mask))
                         .flatten();
                     w.with_content_mask(mask, |w| writing.paint(Point::default(), w));
                 } else if let Some(t) = elapsed.checked_sub(dialogue::THINK_MS) {

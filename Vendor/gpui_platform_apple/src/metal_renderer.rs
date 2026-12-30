@@ -745,25 +745,15 @@ impl MetalRenderer {
         let command_buffer = command_queue
             .commandBuffer()
             .context("creating command buffer")?;
-        // A full-window native backdrop as the first batch would immediately
-        // erase the entire color attachment. Fold that erase into the tile
-        // clear. Partial masks, resizes and later holes still draw normally.
-        let mut batches = scene.batches().peekable();
-        let backdrop = batches
-            .next_if(|batch| {
-                let PrimitiveBatch::NativeViews(range) = batch else {
-                    return false;
-                };
-                scene.native_views[range.clone()].iter().any(|view| {
-                    let b = view.bounds.intersect(&view.content_mask.bounds);
-                    b.left().0 <= 0.
-                        && b.top().0 <= 0.
-                        && b.right().0 >= i32::from(viewport_size.width) as f32
-                        && b.bottom().0 >= i32::from(viewport_size.height) as f32
-                })
-            })
-            .is_some();
-        let alpha = if self.opaque && !backdrop { 1. } else { 0. };
+        // The window host can paint its solid root before the native
+        // backdrop erases it. Clear once instead of drawing both layers.
+        let erased = backdrop_quads(scene, viewport_size);
+        let first_quad = erased.unwrap_or(0);
+        let alpha = if self.opaque && erased.is_none() {
+            1.
+        } else {
+            0.
+        };
         let depth_texture = self.depth_texture_matching(texture)?;
 
         let command_encoder = new_command_encoder_for_texture(
@@ -794,12 +784,19 @@ impl MetalRenderer {
             );
         }
 
-        self.draw_opaque_quads(scene.quads.len(), instance_bindings, &command_encoder);
+        self.draw_opaque_quads(
+            first_quad..scene.quads.len(),
+            instance_bindings,
+            &command_encoder,
+        );
         command_encoder.setDepthStencilState(Some(&self.depth_test_state));
 
-        let mut quad_cursor: u32 = 0;
+        // Keep absolute quad indices for depth tests, including the
+        // stationary layers that follow a skipped root.
+        let mut quad_cursor = first_quad as u32;
         let mut path_tile_cursor = 0;
-        for batch in batches {
+        let skip = usize::from(erased.is_some()) + usize::from(first_quad != 0);
+        for batch in scene.batches().skip(skip) {
             // Quad shaders assign each quad its own depth.
             // In every other batch type, the depth is fixed to the position of the quad cursor.
             let (znear, zfar) = if matches!(&batch, PrimitiveBatch::Quads(_)) {
@@ -913,14 +910,16 @@ impl MetalRenderer {
 
     fn draw_opaque_quads(
         &self,
-        quad_count: usize,
+        quads: Range<usize>,
         instance_bindings: &InstanceBindings,
         command_encoder: &ProtocolObject<dyn MTLRenderCommandEncoder>,
     ) {
-        if quad_count == 0 {
+        if quads.is_empty() {
             return;
         }
-        let quad_count_value = quad_count as u32;
+        // The vertex shader visits quads in reverse order, starting at
+        // the original last index. Only shorten the instance count.
+        let quad_count_value = quads.end as u32;
 
         command_encoder.setRenderPipelineState(&self.opaque_quads_pipeline_state);
         command_encoder.setDepthStencilState(Some(&self.depth_write_state));
@@ -941,7 +940,7 @@ impl MetalRenderer {
                 MTLPrimitiveType::TriangleStrip,
                 0,
                 4,
-                quad_count,
+                quads.len(),
                 0,
             );
         }
@@ -1428,6 +1427,32 @@ impl MetalRenderer {
         }
         Ok(())
     }
+}
+
+// Only a fully covering erase can replace the initial clear. In
+// particular, a live resize can leave the drawable larger than the mask.
+fn backdrop_quads(scene: &Scene, viewport: Size<DevicePixels>) -> Option<usize> {
+    if scene.native_views.is_empty() {
+        return None;
+    }
+    let mut batches = scene.batches();
+    let (quads, batch) = match batches.next()? {
+        PrimitiveBatch::Quads(range) => (range.len(), batches.next()?),
+        batch => (0, batch),
+    };
+    let PrimitiveBatch::NativeViews(range) = batch else {
+        return None;
+    };
+    scene.native_views[range]
+        .iter()
+        .any(|view| {
+            let b = view.bounds.intersect(&view.content_mask.bounds);
+            b.left().0 <= 0.
+                && b.top().0 <= 0.
+                && b.right().0 >= i32::from(viewport.width) as f32
+                && b.bottom().0 >= i32::from(viewport.height) as f32
+        })
+        .then_some(quads)
 }
 
 fn new_command_encoder_for_texture(

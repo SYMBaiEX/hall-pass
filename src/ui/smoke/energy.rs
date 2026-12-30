@@ -189,6 +189,7 @@ pub(super) async fn run(this: WeakEntity<Hall>, cx: &mut AsyncWindowContext) {
         let reader_top = READER_TOP.get();
         let mut scrolled = false;
         let ink_frames = INK_FRAMES.get();
+        let extensions = INK_EXTENSIONS.get();
         let focused = active(cx);
         let epoch = changes.get();
         let first = lights();
@@ -263,6 +264,12 @@ pub(super) async fn run(this: WeakEntity<Hall>, cx: &mut AsyncWindowContext) {
                         "Guide and ink surfaces"
                     );
                     assert!(ink > 0.);
+                    if label == "stream" && !cx.update(|w, _| w.is_a11y_active()).unwrap() {
+                        assert!(
+                            INK_EXTENSIONS.get() > extensions,
+                            "plain Guide reply never extended its live layout"
+                        );
+                    }
                 }
                 if focused && !layered {
                     assert_eq!(surfaces(), (0, 0));
@@ -359,4 +366,73 @@ pub(super) async fn run(this: WeakEntity<Hall>, cx: &mut AsyncWindowContext) {
         eprintln!("Incomplete run. Only foreground samples marked active=true are usable.");
     }
     cx.update(|_, cx| cx.quit()).unwrap();
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui::{
+        Bounds, ContentMask, DevicePixels, ScaledPixels, Scene, linear_color_stop, linear_gradient,
+        point, rgb, size, transparent_black,
+    };
+
+    // Compare an erased root with the same foreground over a bare native view.
+    // In particular the opaque pass must still visit the *last* quad.
+    #[test]
+    fn metal_backdrop_preserves_clipped_roots_and_foreground_depth() -> anyhow::Result<()> {
+        use gpui::{HitboxId, NativeViewId, PaintNativeView, Quad};
+        use gpui_platform_apple::metal_renderer::MetalRenderer;
+        let mut renderer = MetalRenderer::new_headless(Default::default())?;
+        let rect = |x, width| {
+            Bounds::new(
+                point(ScaledPixels(x), ScaledPixels(0.)),
+                size(ScaledPixels(width), ScaledPixels(32.)),
+            )
+        };
+        let bounds = rect(0., 64.);
+        let root = Quad {
+            bounds,
+            content_mask: ContentMask { bounds },
+            background: rgb(0xff0000).into(),
+            ..Default::default()
+        };
+        let mut render = |with_root: bool, mask| {
+            let mut scene = Scene::default();
+            if with_root {
+                scene.insert_primitive(root);
+            }
+            scene.insert_primitive(PaintNativeView {
+                order: 0,
+                id: NativeViewId::for_test(1),
+                hitbox_id: HitboxId::placeholder(),
+                bounds,
+                content_mask: ContentMask { bounds: mask },
+                background: transparent_black(),
+            });
+            scene.insert_primitive(Quad {
+                bounds: rect(16., 32.),
+                background: linear_gradient(
+                    177.,
+                    linear_color_stop(rgb(0xff0000), 0.),
+                    linear_color_stop(rgb(0x0000ff), 1.),
+                ),
+                ..root
+            });
+            scene.insert_primitive(Quad {
+                bounds: rect(28., 8.),
+                background: rgb(0x00ff00).into(),
+                ..root
+            });
+            scene.finish();
+            renderer.render_scene_to_image(&scene, size(DevicePixels(64), DevicePixels(32)))
+        };
+        let full = render(true, bounds)?;
+        assert_eq!(full, render(false, bounds)?);
+        assert_eq!(full.get_pixel(1, 8).0[3], 0);
+        assert_eq!(full.get_pixel(32, 8).0, [0, 255, 0, 255]);
+        assert!(full.get_pixel(22, 3).0[0] > full.get_pixel(22, 28).0[0]);
+        let clipped = render(true, rect(1., 63.))?;
+        assert_eq!(clipped.get_pixel(0, 8).0, [255, 0, 0, 255]);
+        assert_eq!(clipped.get_pixel(1, 8).0[3], 0);
+        Ok(())
+    }
 }
