@@ -92,9 +92,21 @@ actions!(
 pub fn run() {
     #[cfg(target_os = "ios")]
     chrome::ios_access::install();
-    gpui_platform::application()
+    #[cfg(target_os = "macos")]
+    let (application, fonts) = {
+        // The small Guide surface uses the same font IDs, fallback fonts and
+        // CoreText rasterizer as the window that shaped the transcript.
+        let platform = gpui_platform::current_platform(false);
+        let fonts = platform.text_system();
+        (Application::with_platform(platform), fonts)
+    };
+    #[cfg(not(target_os = "macos"))]
+    let application = gpui_platform::application();
+    application
         .with_assets(gpui_kit_assets::AllAssets)
-        .run(|cx| {
+        .run(move |cx| {
+            #[cfg(target_os = "macos")]
+            cx.set_global(wisp::InkFonts(fonts));
             // UIKit doesn't expose desktop font families through font-kit. Register
             // a GPUI fallback before the component library probes the system fonts.
             #[cfg(target_os = "ios")]
@@ -498,6 +510,8 @@ struct Hall {
     player: music::Player,
     plugins: plugins::Plugins,
     sidebar: sidebar::Sidebar,
+    #[cfg(target_os = "macos")]
+    panels: mac::Panels,
     busy: bool,
     submitting: bool,
     refresh: bool,
@@ -649,6 +663,8 @@ impl Hall {
             player: music::Player::new(w, cx),
             plugins: plugins::Plugins::load(),
             sidebar: sidebar::Sidebar::new(cx),
+            #[cfg(target_os = "macos")]
+            panels: mac::Panels::new(cx),
             busy: false,
             submitting: false,
             refresh: false,
@@ -1114,7 +1130,11 @@ impl Hall {
                     &self.editor,
                     |s, field, ev: &InputEvent, cx| {
                         if matches!(ev, InputEvent::Change) {
-                            s.changed(field.read(cx).value().to_string(), cx)
+                            s.edit_draft(
+                                field.read(cx).value().to_string(),
+                                cfg!(target_os = "macos"),
+                                cx,
+                            )
                         }
                     },
                 ));
@@ -1141,6 +1161,23 @@ impl Hall {
         }
     }
     fn changed(&mut self, value: String, cx: &mut Cx) {
+        self.edit_draft(value, false, cx);
+    }
+
+    fn edit_draft(&mut self, value: String, editor: bool, cx: &mut Cx) {
+        // The editor notifies its own view on every keystroke. Only invalidate
+        // the surrounding panels when an edit also changes their visible state.
+        let mut local = editor
+            && matches!(&self.page, Page::Study(id) if id == &self.p.active)
+            && self.notebook.is_none()
+            && self.tab == 0
+            && self.show_task
+            && self.review.is_empty()
+            && self.confirm.is_empty()
+            && !self.busy
+            && !self.submitting
+            && self.report.is_none()
+            && self.celebration.is_none();
         // If a split workspace narrows while editing, keep the active draft visible.
         self.show_task = true;
         self.review.fill(None);
@@ -1149,17 +1186,25 @@ impl Hall {
             self.tab = 0;
         }
         if let Some((m, _, _, l)) = self.lib.lookup(&self.p.active) {
+            local = local && l.exercise.code() && (self.p.done(m, l) || self.p.started(m, l));
             if self.cloud.open_draft.edit(&mut self.p, m, l, value) {
+                local = false;
                 self.msg = "Editing a separate copy. Choose which draft to keep in Profile.".into();
             }
+            // Clearing the draft or restoring starter text can change navigation.
+            local = local && (self.p.done(m, l) || self.p.started(m, l));
             self.schedule_draft(cx);
+        } else {
+            local = false;
         }
         self.epoch += 1;
         self.busy = false;
         self.submitting = false;
         self.report = None;
         self.celebration = None;
-        cx.notify()
+        if !local {
+            cx.notify();
+        }
     }
 }
 impl Render for Hall {
@@ -1173,22 +1218,52 @@ impl Render for Hall {
         Viewport::update(workspace_size(w));
         #[cfg(target_os = "ios")]
         Viewport::set_keyboard_visible(w.insets().ime.bottom > px(0.));
-        self.landmarks.clear();
         reset_ids();
         let extent = self
             .sidebar
             .extent(w, self.p.reduce_motion || cx.reduce_motion(), cx);
         let docked = sidebar::docked();
         let width = if docked { sidebar::width(extent) } else { 0. };
-        let header = self.header(cx);
-        let content = Viewport::with_sidebar(width, || self.frame(cx));
+        #[cfg(target_os = "macos")]
+        let panels = self.panels.configure(self, w);
+        #[cfg(target_os = "macos")]
+        let cached =
+            panels.filter(|_| docked && self.sidebar.settled() && self.celebration.is_none());
+        #[cfg(target_os = "macos")]
+        if cached.is_some() {
+            self.landmarks.clear_lesson();
+        } else {
+            self.landmarks.clear();
+        }
+        #[cfg(not(target_os = "macos"))]
+        self.landmarks.clear();
+        let header = || self.header(cx).into_any_element();
+        let content = || {
+            Viewport::with_sidebar(width, || self.frame(cx))
+                .flex_1()
+                .min_w_0()
+                .w_auto()
+                .into_any_element()
+        };
+        let sidebar = || self.sidebar_panel(extent, cx).into_any_element();
+        let player = || self.study_bar(w, cx).into_any_element();
+        #[cfg(target_os = "macos")]
+        let (header, content, sidebar, player) = (
+            cached.map_or_else(header, mac::Panels::header),
+            panels.map_or_else(content, |parts| parts.page(width)),
+            (width > 0.).then(|| cached.map_or_else(sidebar, mac::Panels::sidebar)),
+            cached.map_or_else(player, mac::Panels::player),
+        );
+        #[cfg(not(target_os = "macos"))]
+        let (header, content, sidebar, player) =
+            (header(), content(), (width > 0.).then(sidebar), player());
         let body = div()
             .flex()
             .relative()
             .flex_1()
             .min_h_0()
             .w_full()
-            .when(width > 0., |v| {
+            .when_some(sidebar, |v, sidebar| {
                 v.child(
                     div()
                         .flex_none()
@@ -1196,10 +1271,10 @@ impl Render for Hall {
                         .h_full()
                         .overflow_hidden()
                         .when(cfg!(target_os = "ios"), |v| v.opacity(extent))
-                        .child(self.sidebar_panel(extent, cx)),
+                        .child(sidebar),
                 )
             })
-            .child(content.flex_1().min_w_0().w_auto())
+            .child(content)
             .when(!docked && extent > 0., |v| {
                 v.child(modal_layer(
                     "sidebar-layer",
@@ -1261,7 +1336,7 @@ impl Render for Hall {
             }))
             .child(header)
             .child(body)
-            .child(self.study_bar(w, cx))
+            .child(player)
             .when(self.player.open, |v| {
                 v.child(modal_layer("player-layer", self.player_panel(w, cx)))
             })

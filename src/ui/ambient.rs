@@ -323,14 +323,20 @@ impl Render for Stage {
             }
         }
         // Cached display lists omit AccessKit nodes on reused frames in GPUI 0.3.
-        let accessible = cfg!(target_os = "ios") && w.is_a11y_active();
+        let accessible = cfg!(any(target_os = "ios", target_os = "macos")) && w.is_a11y_active();
+        #[cfg(target_os = "macos")]
+        let separate_panels = native.is_some() && mac::Panels::active(self.hall.read(cx), w);
+        #[cfg(not(target_os = "macos"))]
+        let separate_panels = false;
         let content = div()
             .relative()
             .size_full()
-            .bg(rgb(colors().bg))
+            // A native backdrop already fills the window. Painting an opaque
+            // base here would only be erased by GPUI’s native-view pass.
+            .when(native.is_none(), |v| v.bg(rgb(colors().bg)))
             .when(g.enabled, |v| v.child(background(phase, native)))
             .when_else(
-                accessible,
+                accessible || separate_panels,
                 |v| v.child(self.hall.clone()),
                 |v| {
                     v.child(
@@ -505,7 +511,7 @@ fn background(phase: f32, native: Option<NativeView>) -> Div {
     let a = look();
     let g = a.glow();
     let c = colors();
-    let (fields, grain) = sprites(c.glow_tint, c.bg);
+    let native_film = native.is_some();
     let power = g.intensity.power();
     let mut layer = div().absolute().inset_0().size_full().overflow_hidden();
     if let Some(native) = native {
@@ -514,6 +520,7 @@ fn background(phase: f32, native: Option<NativeView>) -> Div {
             .child(native)
             .child(div().absolute().inset_0().size_full().occlude());
     } else {
+        let (fields, _) = sprites(c.glow_tint, c.bg);
         for (waves, texture) in FIELDS.into_iter().zip(fields) {
             let [x, y, width, height, alpha] = waves.map(|v| v.at(phase));
             layer = layer.child(
@@ -552,7 +559,8 @@ fn background(phase: f32, native: Option<NativeView>) -> Div {
     }
     // Stationary, physical-pixel grain attenuates the moving light. No noise
     // is sampled on the CPU during animation, and dark pixels stay dark.
-    if a.texture {
+    if a.texture && !native_film {
+        let (_, grain) = sprites(c.glow_tint, c.bg);
         layer = layer.child(
             canvas(
                 |_, _, _| (),

@@ -12,6 +12,10 @@ mod guide;
 mod metal;
 #[cfg(target_os = "macos")]
 mod overlay;
+#[cfg(target_os = "macos")]
+pub(super) struct InkFonts(pub Arc<dyn PlatformTextSystem>);
+#[cfg(target_os = "macos")]
+impl Global for InkFonts {}
 
 mod render;
 mod rig;
@@ -41,6 +45,11 @@ const TOUR: [Stop; 6] = [
 #[derive(Default)]
 pub(super) struct Landmarks(Rc<[Cell<Option<Bounds<Pixels>>>; TOUR.len()]>);
 impl Landmarks {
+    // Cached desktop panels retain their last measured navigation targets.
+    #[cfg(target_os = "macos")]
+    pub fn clear_lesson(&self) {
+        self.0[Stop::Lesson as usize].set(None);
+    }
     pub fn clear(&self) {
         for slot in self.0.iter() {
             slot.set(None)
@@ -297,8 +306,13 @@ impl Companion {
     pub fn new(hall: Entity<Hall>, w: &mut Window, cx: &mut Wcx) -> Self {
         cx.observe(&hall, |_, _, cx| cx.notify()).detach();
         #[cfg(target_os = "macos")]
-        cx.observe(&hall.read(cx).chat.pulse.clone(), |_, _, cx| cx.notify())
-            .detach();
+        cx.observe(&hall.read(cx).chat.pulse.clone(), |s, _, cx| {
+            // The next paint will supply a newly shaped line. Do not submit
+            // the previous line again just before it on the same display tick.
+            s.overlay.ink_pending = true;
+            cx.notify();
+        })
+        .detach();
         cx.observe_window_activation(w, |s, w, cx| {
             if !w.is_window_active() {
                 s.hall.read(cx).chat.silence();
@@ -688,7 +702,7 @@ impl Render for Companion {
 
         // A cached or throttled ambient background is not an animation clock
         // for the pen. Drive just the companion layer while letters are landing.
-        if (self.page == Page::Guide || self.panel == Panel::Hello)
+        if ((!cfg!(target_os = "macos") && self.page == Page::Guide) || self.panel == Panel::Hello)
             && hall.chat.writing()
             && w.is_window_active()
             && w.is_visible()
@@ -699,7 +713,9 @@ impl Render for Companion {
         }
         if self.page == Page::Guide {
             let reduced = hall.p.reduce_motion || cx.reduce_motion();
-            let ink = hall.chat.ink_layer(reduced, Some(self.flight.offset));
+            let ink = hall
+                .chat
+                .ink_layer(reduced, Some(self.flight.offset), cx.weak_entity());
             return root.child(self.stage_portrait(w, cx)).child(ink);
         }
         let size = workspace_size(w);
@@ -1126,10 +1142,11 @@ impl Render for Companion {
         }
         if self.panel == Panel::Hello && show_card {
             let hall = self.hall.read(cx);
-            layer = layer.child(
-                hall.chat
-                    .ink_layer(hall.p.reduce_motion || cx.reduce_motion(), None),
-            );
+            layer = layer.child(hall.chat.ink_layer(
+                hall.p.reduce_motion || cx.reduce_motion(),
+                None,
+                cx.weak_entity(),
+            ));
         }
         layer
     }

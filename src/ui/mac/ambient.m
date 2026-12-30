@@ -5,6 +5,10 @@
 
 @interface HPLightView : NSView
 @property(nonatomic, strong) CALayer *scene;
+@property(nonatomic, strong) CAReplicatorLayer *rows;
+@property(nonatomic, strong) CAReplicatorLayer *columns;
+@property(nonatomic, strong) CALayer *tile;
+@property(nonatomic) CGFloat tilePixels;
 @end
 
 @implementation HPLightView
@@ -18,6 +22,11 @@
     self.needsLayout = YES;
 }
 
+- (void)viewDidChangeBackingProperties {
+    [super viewDidChangeBackingProperties];
+    self.needsLayout = YES;
+}
+
 - (void)layout {
     [super layout];
     // Scale a fixed coordinate space. Live resize never restarts a wave.
@@ -25,6 +34,19 @@
     [CATransaction setDisableActions:YES];
     self.scene.transform = CATransform3DMakeScale(self.bounds.size.width / 1024.,
                                                   self.bounds.size.height / 1024., 1.);
+    if (self.tile) {
+        // Repeat a single copy at exactly one texel per backing pixel. Neither
+        // the lights' transform nor their animation clock applies to the film.
+        CGFloat scale = self.window.backingScaleFactor ?: self.layer.contentsScale;
+        CGFloat side = self.tilePixels / MAX(1., scale);
+        self.tile.frame = CGRectMake(0, 0, side, side);
+        self.columns.frame = CGRectMake(0, 0, self.bounds.size.width, side);
+        self.columns.instanceCount = MAX(1, ceil(self.bounds.size.width / side));
+        self.columns.instanceTransform = CATransform3DMakeTranslation(side, 0, 0);
+        self.rows.frame = self.bounds;
+        self.rows.instanceCount = MAX(1, ceil(self.bounds.size.height / side));
+        self.rows.instanceTransform = CATransform3DMakeTranslation(0, side, 0);
+    }
     [CATransaction commit];
 }
 @end
@@ -67,8 +89,7 @@ static void animate(CALayer *field, NSString *key, struct HPWave wave, double fa
     [field addAnimation:animation forKey:key];
 }
 
-bool hp_light_add(void *ptr, const uint8_t *bgra, size_t side, const struct HPWave *waves) {
-    HPLightView *view = (__bridge HPLightView *)ptr;
+static CGImageRef copySprite(const uint8_t *bgra, size_t side) {
     // GPUI sprites are straight alpha. Make a premultiplied copy once, never
     // borrow or modify the shared sprite while Core Animation owns the image.
     NSMutableData *data = [NSMutableData dataWithBytes:bgra length:side * side * 4];
@@ -83,6 +104,31 @@ bool hp_light_add(void *ptr, const uint8_t *bgra, size_t side, const struct HPWa
                                      provider, NULL, true, kCGRenderingIntentDefault);
     CGColorSpaceRelease(space);
     CGDataProviderRelease(provider);
+    return image;
+}
+
+bool hp_light_film(void *ptr, const uint8_t *bgra, size_t side) {
+    HPLightView *view = (__bridge HPLightView *)ptr;
+    CGImageRef image = copySprite(bgra, side);
+    if (!image) return false;
+    view.tilePixels = side;
+    view.tile = [CALayer layer];
+    view.tile.contents = (__bridge id)image;
+    CGImageRelease(image);
+    view.tile.magnificationFilter = kCAFilterNearest;
+    view.tile.minificationFilter = kCAFilterNearest;
+    view.rows = [CAReplicatorLayer layer];
+    view.columns = [CAReplicatorLayer layer];
+    [view.columns addSublayer:view.tile];
+    [view.rows addSublayer:view.columns];
+    [view.layer addSublayer:view.rows];
+    view.needsLayout = YES;
+    return true;
+}
+
+bool hp_light_add(void *ptr, const uint8_t *bgra, size_t side, const struct HPWave *waves) {
+    HPLightView *view = (__bridge HPLightView *)ptr;
+    CGImageRef image = copySprite(bgra, side);
     if (!image) return false;
     CALayer *field = [CALayer layer];
     field.bounds = CGRectMake(0, 0, 1024, 1024);

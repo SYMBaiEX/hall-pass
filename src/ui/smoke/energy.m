@@ -58,10 +58,10 @@ int hp_light_sample(double *out) {
 
 // The portrait must be visible on the GPUI view at native backing scale.
 // A stale layer left behind after docking or enabling Reduce Motion also fails.
-static int portraits(CALayer *parent, CGFloat scale) {
+static int surfaces(CALayer *parent, CGFloat scale, NSString *name) {
     int count = 0;
     for (CALayer *layer in parent.sublayers) {
-        if ([layer.name isEqualToString:@"HallPassPortrait"]) {
+        if ([layer.name isEqualToString:name]) {
             CALayer *shown = layer.presentationLayer;
             if (![layer isKindOfClass:CAMetalLayer.class] || !shown || shown.hidden ||
                 shown.opacity <= 0 || !CGRectIntersectsRect(parent.bounds, shown.frame)) return -100;
@@ -70,13 +70,14 @@ static int portraits(CALayer *parent, CGFloat scale) {
                 fabs(pixels.height - shown.bounds.size.height * scale) > 0.5) return -100;
             count++;
         } else {
-            count += portraits(layer, scale);
+            count += surfaces(layer, scale, name);
         }
     }
     return count;
 }
 
-int hp_visible_portraits(void) {
+int hp_visible_surfaces(bool ink) {
     NSWindow *window = NSApp.keyWindow;
-    return portraits(window.contentView.layer, window.backingScaleFactor);
+    return surfaces(window.contentView.layer, window.backingScaleFactor,
+                    ink ? @"HallPassInk" : @"HallPassPortrait");
 }

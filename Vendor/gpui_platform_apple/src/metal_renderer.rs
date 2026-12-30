@@ -745,7 +745,25 @@ impl MetalRenderer {
         let command_buffer = command_queue
             .commandBuffer()
             .context("creating command buffer")?;
-        let alpha = if self.opaque { 1. } else { 0. };
+        // A full-window native backdrop as the first batch would immediately
+        // erase the entire color attachment. Fold that erase into the tile
+        // clear. Partial masks, resizes and later holes still draw normally.
+        let mut batches = scene.batches().peekable();
+        let backdrop = batches
+            .next_if(|batch| {
+                let PrimitiveBatch::NativeViews(range) = batch else {
+                    return false;
+                };
+                scene.native_views[range.clone()].iter().any(|view| {
+                    let b = view.bounds.intersect(&view.content_mask.bounds);
+                    b.left().0 <= 0.
+                        && b.top().0 <= 0.
+                        && b.right().0 >= i32::from(viewport_size.width) as f32
+                        && b.bottom().0 >= i32::from(viewport_size.height) as f32
+                })
+            })
+            .is_some();
+        let alpha = if self.opaque && !backdrop { 1. } else { 0. };
         let depth_texture = self.depth_texture_matching(texture)?;
 
         let command_encoder = new_command_encoder_for_texture(
@@ -781,7 +799,7 @@ impl MetalRenderer {
 
         let mut quad_cursor: u32 = 0;
         let mut path_tile_cursor = 0;
-        for batch in scene.batches() {
+        for batch in batches {
             // Quad shaders assign each quad its own depth.
             // In every other batch type, the depth is fixed to the position of the quad cursor.
             let (znear, zfar) = if matches!(&batch, PrimitiveBatch::Quads(_)) {

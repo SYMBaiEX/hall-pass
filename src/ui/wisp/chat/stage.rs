@@ -167,7 +167,7 @@ impl Companion {
             .map(|g| (pointer + g.offset) * (1. / side));
         let cue = hall.chat.cue();
         #[cfg(target_os = "macos")]
-        let already_advanced = self.overlay.on_stage() && !dragging && !hall.chat.writing();
+        let already_advanced = self.overlay.on_stage() && !dragging;
         #[cfg(not(target_os = "macos"))]
         let already_advanced = false;
         if !already_advanced || !awake {

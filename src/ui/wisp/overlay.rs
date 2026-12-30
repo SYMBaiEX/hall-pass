@@ -1,6 +1,7 @@
 //! Keep live portraits on GPUI's display clock without invalidating the whole
 //! window. This local GPUI scene contains only the transparent portrait and
 //! the Guide's celestial chart. Input and accessibility stay in the main view.
+mod ink;
 use super::*;
 use chat::SkyPainter;
 use gpui_platform_apple::metal_renderer::MetalRenderer;
@@ -16,6 +17,7 @@ unsafe extern "C" {
         width: f32,
         height: f32,
         scale: f32,
+        ink: bool,
     ) -> bool;
     fn hp_portrait_remove(layer: *mut c_void);
 }
@@ -36,6 +38,8 @@ enum Playback {
 #[derive(Default)]
 pub(super) struct Overlay {
     layer: Option<Layer>,
+    ink: ink::Sheet,
+    pub(super) ink_pending: bool,
     failed: bool,
     playback: Option<Playback>,
     pending: bool,
@@ -62,7 +66,7 @@ impl Layer {
             self.scene.clear();
         }
     }
-    fn place(&mut self, w: &Window, frame: Bounds<Pixels>) -> bool {
+    fn place(&mut self, w: &Window, frame: Bounds<Pixels>, ink: bool) -> bool {
         let scale = w.scale_factor();
         if self.frame == Some((frame, scale, w.viewport_size().height)) {
             return true;
@@ -84,6 +88,7 @@ impl Layer {
                 frame.size.width.into(),
                 frame.size.height.into(),
                 scale,
+                ink,
             )
         } {
             return false;
@@ -148,9 +153,27 @@ impl Overlay {
     }
     pub(super) fn stop(&mut self) {
         self.playback = None;
+        self.ink.hide();
         if let Some(layer) = &mut self.layer {
             layer.hide();
         }
+    }
+
+    pub(super) fn layout_ink(
+        &mut self,
+        writing: Option<&chat::Writing>,
+        w: &Window,
+        cx: &App,
+    ) -> bool {
+        self.ink_pending = false;
+        if self.on_stage()
+            && let Some(writing) = writing
+            && self.ink.layout(writing, w, cx)
+        {
+            return true;
+        }
+        self.ink.hide();
+        false
     }
 
     fn present(
@@ -208,7 +231,7 @@ impl Overlay {
         {
             return true;
         }
-        if !layer.place(w, region) {
+        if !layer.place(w, region, false) {
             self.failed = true;
             return false;
         }
@@ -285,7 +308,9 @@ impl Companion {
             }
             Playback::Guide => {
                 let (sky, image, awake) = self.stage_frame(w, cx);
-                awake && self.present_guide(sky, &image, w, cx)
+                awake
+                    && (self.overlay.ink_pending || self.overlay.ink.draw(cx))
+                    && self.present_guide(sky, &image, w, cx)
             }
         }
     }
@@ -321,6 +346,7 @@ impl Companion {
         if !self.overlay.present(w, image, region, area, None) {
             return false;
         }
+        self.overlay.ink.hide();
         self.schedule(Playback::Home(home), w, cx);
         true
     }
@@ -332,7 +358,9 @@ impl Companion {
         w: &Window,
         cx: &Wcx,
     ) -> bool {
-        if self.grab.is_some() || self.hall.read(cx).chat.writing() {
+        // The opening stroke crosses Wisp, so keep both in the same
+        // stacking context until the pen reaches the transcript.
+        if self.grab.is_some() || self.hall.read(cx).chat.casting() {
             return false;
         }
         let Some((slot, clip)) = self.stage_slot(cx) else {

@@ -426,8 +426,8 @@ impl Hall {
                     break;
                 }
             };
-            changed = true;
             let a = &mut self.chat.agent;
+            changed |= !matches!(&event, Event::Text { .. } if a.status == "Writing…");
             match event {
                 Event::Status(s) => a.status = s,
                 Event::Tool { name, args, reply } => {
@@ -481,9 +481,20 @@ impl Hall {
             let animate = !self.p.reduce_motion && !cx.reduce_motion();
             if let Some(turn) = &mut chat.agent.pending {
                 let (advanced, settled) = delivery.advance(&mut turn.reply, ms, animate);
-                changed |= advanced;
                 if advanced {
                     chat.ink.update_stream(&turn.reply, ms);
+                    #[cfg(target_os = "macos")]
+                    {
+                        changed |= chat.ink.prepare_stream(
+                            &turn.reply,
+                            &delivery.target,
+                            animate && self.page == Page::Guide && !self.settings.open,
+                        );
+                    }
+                    #[cfg(not(target_os = "macos"))]
+                    {
+                        changed = true;
+                    }
                     chat.agent.last_delta = Some(Instant::now());
                 }
                 if settled {

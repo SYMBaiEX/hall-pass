@@ -3,14 +3,14 @@
 #import <AppKit/AppKit.h>
 #import <QuartzCore/QuartzCore.h>
 
-bool hp_portrait_place(void *owner, void *ptr, float x, float y, float width, float height, float scale) {
+bool hp_portrait_place(void *owner, void *ptr, float x, float y, float width, float height, float scale, bool ink) {
     NSView *view = (__bridge NSView *)owner;
     CAMetalLayer *layer = (__bridge CAMetalLayer *)ptr;
     CALayer *host = view.layer;
     if (!host || !view.window || !layer || width <= 0 || height <= 0) return false;
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
-    layer.name = @"HallPassPortrait";
+    layer.name = ink ? @"HallPassInk" : @"HallPassPortrait";
     layer.autoresizingMask = kCALayerNotSizable;
     layer.contentsScale = scale;
     layer.colorspace = [host isKindOfClass:CAMetalLayer.class] ? ((CAMetalLayer *)host).colorspace : nil;

@@ -173,6 +173,22 @@ CPU is a percentage of one core. The mW estimate comes from the change in the pr
 
 With native composition active, a settled orb should need no new portraits or continuous stage draws. The benchmark checks the live presentation layers for movement, correct scale after resize and a frozen position under Reduce Motion. On Home and Guide, it verifies that exactly one visible portrait layer matches the display scale, that the portrait keeps animating without driving full-window redraws, and that the layer disappears under Reduce Motion. Set `HALL_PASS_PORTRAIT_LAYER=0` to compare the same animation drawn in the main window. Portrait counts measure generated images, not physical screen refreshes. The image-based smoke tests normally use GPUI lighting because GPUI snapshots omit native views. Use `HALL_PASS_NATIVE_LIGHT=1 HALL_PASS_PORTRAIT_LAYER=1 bash scripts/smoke.sh wisp` for interaction checks with the native layer present.
 
+### Mac lessons and Guide streaming
+
+The active workloads are opt-in. Run them together and in this order to compare the same conversation history across builds.
+
+```sh
+HALL_PASS_ENERGY_CASES=scroll,typing,stream,rich bash scripts/smoke.sh energy
+```
+
+- **Scroll** sends 180 wheel events to the reading pane, reverses direction every 30 events and checks that the reader moved.
+- **Typing** focuses the Python exercise editor, dispatches 30 keystrokes and verifies the edit.
+- **Stream** and **rich** send requests through the Guide composer to a local test provider. It sends one word every 44 ms, first as plain text and then with Markdown and inline code. Each sample must receive new text and finish its turn. This isolates client rendering from network and model latency.
+
+For a foreground run with motion enabled, check the portrait and ink rates alongside the stage redraw count. The native path checks both surfaces at backing resolution and verifies that the ink layer leaves when the turn ends. Repeat with `HALL_PASS_NATIVE_LIGHT=0 HALL_PASS_PORTRAIT_LAYER=0` to exercise the GPUI fallback. Inspect a native window capture during a line wrap for scaling or clipped letters. Count submitted ink frames separately from displayed frames.
+
+For GPU comparisons, sample the app’s Metal GPU time over the same active interval. Include all its device clients, including any additional renderers used by the Guide, and discard intervals where the set of counters changes or resets. Report milliseconds of GPU work per wall-clock second separately from process CPU and energy.
+
 ### Ambient background
 
 Run `CARGO_NET_OFFLINE=true scripts/smoke.sh ambient` separately with an active, unobscured window. The [appearance test](../src/ui/smoke/display.rs) clicks [Bronze](screens/bronze.png) and checks that **Reset background** restores Silver. The [ambient scenario](../src/ui/smoke/lighting.rs) samples movement before any recording. It tests static texture, the off switch, reduced motion and resuming, then captures all seven themes with high intensity enabled.

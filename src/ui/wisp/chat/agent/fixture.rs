@@ -35,6 +35,22 @@ impl Harness for Fixture {
                     }
                     return Ok(Outcome::Answer("How many days are in a week?".into()));
                 }
+                if matches!(p.message.as_str(), "energy plain" | "energy rich") {
+                    let line = if p.message == "energy rich" {
+                        "The **rate** is three points per day. After seven days you have `3 × 7 = 21` points.\n\n"
+                    } else {
+                        "The rate is three points per day. After seven days you have 3 × 7 = 21 points. "
+                    };
+                    let answer = line.repeat(7);
+                    for chunk in answer.split_inclusive(' ') {
+                        stream.send(Event::Text {
+                            replace: false,
+                            text: chunk.into(),
+                        })?;
+                        std::thread::sleep(Duration::from_millis(44));
+                    }
+                    return Ok(Outcome::Answer(answer));
+                }
                 if p.message == "long response" {
                     let mut answer = String::new();
                     for day in 1..=30 {

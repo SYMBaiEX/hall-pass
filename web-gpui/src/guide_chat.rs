@@ -492,7 +492,7 @@ impl Workspace {
                             |_, _, _| (),
                             move |_, _, w, _| {
                                 if let Some(t) = ms.checked_sub(dialogue::THINK_MS) {
-                                    ink.paint(t, crew, w)
+                                    ink.paint_web(t, crew, w)
                                 } else {
                                     ink.cast(ms, None, crew, w)
                                 }
