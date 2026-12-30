@@ -264,10 +264,10 @@ pub(super) async fn run(this: WeakEntity<Hall>, cx: &mut AsyncWindowContext) {
                         "Guide and ink surfaces"
                     );
                     assert!(ink > 0.);
-                    if label == "stream" && !cx.update(|w, _| w.is_a11y_active()).unwrap() {
+                    if !cx.update(|w, _| w.is_a11y_active()).unwrap() {
                         assert!(
                             INK_EXTENSIONS.get() > extensions,
-                            "plain Guide reply never extended its live layout"
+                            "{label} Guide reply never extended its live layout"
                         );
                     }
                 }

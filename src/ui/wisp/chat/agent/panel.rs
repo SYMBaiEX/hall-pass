@@ -343,7 +343,7 @@ impl Hall {
         let c = colors();
         let mut reply = self
             .reply_frame(turn, compact)
-            .child(reader::rich(&turn.reply, self.p.large));
+            .child(reader::guide_layout(&turn.reply, self.p.large).0);
         let mut prompts = row().gap(px(space::XS)).flex_wrap();
         let mut has_prompt = false;
         // Re-resolve saved references. A course may have been removed or

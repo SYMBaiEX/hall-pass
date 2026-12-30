@@ -842,10 +842,10 @@ impl Hall {
                     let (body, last) = if animate {
                         reader::streaming_layout(&t.reply, self.p.large)
                     } else {
-                        reader::rich_layout(&t.reply, self.p.large)
+                        reader::guide_layout(&t.reply, self.p.large)
                     };
                     if animate {
-                        chat.ink.track(body, last)
+                        chat.ink.track(body, last, &t.reply)
                     } else {
                         body
                     }
