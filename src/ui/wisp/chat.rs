@@ -750,6 +750,9 @@ impl Hall {
             key_tap(cx, label, Act::Go(Page::Plan))
                 .w_full()
                 .max_w(px(340.))
+                .when(cfg!(target_os = "macos"), |v| {
+                    material::surface(v, Level::Panel)
+                })
                 .p(px(space::SM))
                 .rounded(px(look().corner(radius::CARD)))
                 .hover(|v| v.bg(rgb(c.hover)))
@@ -842,10 +845,10 @@ impl Hall {
                     let (body, last) = if animate {
                         reader::streaming_layout(&t.reply, self.p.large)
                     } else {
-                        reader::rich_layout(&t.reply, self.p.large)
+                        reader::guide_layout(&t.reply, self.p.large)
                     };
                     if animate {
-                        chat.ink.track(body, last)
+                        chat.ink.track(body, last, &t.reply)
                     } else {
                         body
                     }
@@ -1159,6 +1162,10 @@ impl Hall {
             .absolute()
             .inset_0(),
         );
+        #[cfg(target_os = "macos")]
+        let sky = sky.when(side >= 156. && look().texture, |v| {
+            v.child(artwork::night_sky())
+        });
         col().items_center().justify_center().child(sky)
     }
 
@@ -1172,6 +1179,11 @@ impl Hall {
         let field_gap = if compact { space::TINY } else { space::SM };
         let label_size = if compact { ty::CONTROL } else { ty::BODY };
         let greeting_size = if compact { ty::META } else { ty::CONTROL };
+        let available = if cfg!(target_os = "macos") && !compact {
+            available - 2. * space::LG - 2.
+        } else {
+            available
+        };
         let size = ((available - 5. * picker_gap) / 6. - 5.).clamp(
             if compact { 32. } else { 36. },
             if compact { 40. } else { 59. },
@@ -1207,7 +1219,7 @@ impl Hall {
         };
         let greeting = txt(dialogue::greeting(crew.selected), greeting_size, c.soft);
         let companion = field(if first_visit {
-            "Choose a different companion (optional)"
+            "Companion"
         } else {
             "Choose your companion"
         })
@@ -1287,7 +1299,7 @@ impl Hall {
                     if self.chat.agent.remote() {
                         "This uses your selected chat connection. You can also choose on-device help in chat settings."
                     } else {
-                        "Scripted study replies work offline. Change your companion, color or name below if you like."
+                        "Your guide can help offline. You can change these choices anytime."
                     },
                     ty::META,
                     c.soft,
@@ -1299,6 +1311,13 @@ impl Hall {
             (None, Some(actions))
         };
         let setup = col()
+            .when(cfg!(target_os = "macos") && !compact, |v| {
+                material::surface(v, Level::Panel)
+                    .rounded(px(look().corner(radius::CARD)))
+                    .p(px(space::LG))
+                    .self_center()
+                    .w_full()
+            })
             .justify_center()
             .gap(px(section_gap))
             .children(starter);
@@ -1365,7 +1384,8 @@ impl Hall {
         let editing = self.chat.editing();
         let first_visit = cfg!(target_os = "macos") && !self.chat.configured;
         let width = viewport().inner();
-        let stack = width < 780.;
+        let stack =
+            width < 780. || (cfg!(target_os = "macos") && editing && viewport().height < 680.);
         // The compact conversation's portrait lives in its header. When the
         // keyboard hides that header, discard the previous frame's paint slot.
         #[cfg(target_os = "ios")]
@@ -1375,7 +1395,12 @@ impl Hall {
         let compact_edit = stack && editing;
         let pad = look().space(if stack { space::MD } else { space::XL });
         let inner = width;
-        let left = (inner - pad) * 0.46;
+        let left = (inner - pad)
+            * if cfg!(target_os = "macos") && !editing {
+                0.39
+            } else {
+                0.46
+            };
         let side = if stack && !editing {
             48.
         } else if compact_edit {
@@ -1400,6 +1425,11 @@ impl Hall {
         } else {
             #[cfg(target_os = "macos")]
             let conversation = div()
+                .when(!stack && viewport().height >= 660., |v| {
+                    material::surface(v, Level::Panel)
+                        .rounded(px(look().corner(radius::CARD)))
+                        .p(px(space::MD))
+                })
                 .flex()
                 .flex_col()
                 .size_full()

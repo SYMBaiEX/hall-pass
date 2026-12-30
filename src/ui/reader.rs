@@ -7,6 +7,7 @@ use std::ops::Range;
 
 #[derive(Default)]
 struct Passage {
+    marker: Option<(usize, String)>,
     end: Option<(TextLayout, usize)>,
     text: String,
     styles: Vec<(Range<usize>, HighlightStyle)>,
@@ -43,11 +44,28 @@ impl Passage {
             return page;
         }
         *blocks += 1;
-        if self.inline_math.is_empty() {
-            page.child(div().min_w_0().child(self.take()))
+        let content = if self.inline_math.is_empty() {
+            div().min_w_0().child(self.take())
         } else {
-            page.child(self.take_inline(em, leading))
+            self.take_inline(em, leading)
+        };
+        if let Some((depth, marker)) = self.marker.take() {
+            return page.child(
+                row()
+                    .min_w_0()
+                    .items_start()
+                    .pl(px(depth as f32 * em))
+                    .gap(px(space::XS))
+                    .child(
+                        div()
+                            .flex_none()
+                            .text_color(rgb(colors().soft))
+                            .child(marker),
+                    )
+                    .child(content.flex_1()),
+            );
         }
+        page.child(content)
     }
 }
 
@@ -307,19 +325,36 @@ pub(super) fn rich(body: &str, large: bool) -> Div {
 // Let the Guide position the pen on the actual shaped text, even when
 // Markdown delimiters, a heading or inline code change the glyph offsets.
 pub(super) fn rich_layout(body: &str, large: bool) -> (Div, Option<(TextLayout, usize)>) {
-    rich_layout_impl(body, large, false)
+    rich_layout_impl(body, large, Reading::Lesson)
+}
+
+pub(super) fn guide_layout(body: &str, large: bool) -> (Div, Option<(TextLayout, usize)>) {
+    rich_layout_impl(body, large, Reading::Guide)
 }
 
 #[cfg(not(target_family = "wasm"))]
 pub(super) fn streaming_layout(body: &str, large: bool) -> (Div, Option<(TextLayout, usize)>) {
-    rich_layout_impl(body, large, true)
+    rich_layout_impl(body, large, Reading::Streaming)
+}
+
+#[derive(PartialEq)]
+enum Reading {
+    Lesson,
+    Guide,
+    #[cfg(not(target_family = "wasm"))]
+    Streaming,
 }
 
 fn rich_layout_impl(
     body: &str,
     large: bool,
-    streaming: bool,
+    reading: Reading,
 ) -> (Div, Option<(TextLayout, usize)>) {
+    let guide = cfg!(target_os = "macos") && reading != Reading::Lesson;
+    #[cfg(not(target_family = "wasm"))]
+    let streaming = reading == Reading::Streaming;
+    #[cfg(target_family = "wasm")]
+    let streaming = false;
     let size = if large {
         ty::READING_LARGE
     } else {
@@ -335,7 +370,7 @@ fn rich_layout_impl(
             // its width scales with the selected reading type size.
             v.w_full()
                 .max_w(px(em * 40.))
-                .gap(px(look().space(space::MD)))
+                .gap(px(look().space(if guide { space::SM } else { space::MD })))
         })
         .text_size(px(size as f32))
         .when(look().serif, |v| {
@@ -386,7 +421,9 @@ fn rich_layout_impl(
                     level,
                     pulldown_cmark::HeadingLevel::H1 | pulldown_cmark::HeadingLevel::H2
                 );
-                let (size, before) = if cfg!(target_os = "macos") {
+                let (size, before) = if guide {
+                    (size + if major { 3 } else { 1 }, space::XS)
+                } else if cfg!(target_os = "macos") {
                     if major {
                         (if large { ty::SECTION } else { ty::CARD_TITLE }, space::MD)
                     } else {
@@ -446,17 +483,28 @@ fn rich_layout_impl(
             }
             Event::Start(Tag::Item) => {
                 page = line.text_block(page, &mut blocks, em, leading);
-                line.text
-                    .push_str(&"  ".repeat(lists.len().saturating_sub(1)));
-                if let Some(Some(n)) = lists.last_mut() {
-                    line.text.push_str(&format!("{n}.  "));
+                let depth = lists.len().saturating_sub(1);
+                let marker = if let Some(Some(n)) = lists.last_mut() {
+                    let marker = format!("{n}.");
                     *n += 1;
+                    marker
                 } else {
-                    line.text.push_str("•  ");
+                    "•".to_owned()
+                };
+                if guide {
+                    line.marker = Some((depth, marker));
+                } else {
+                    line.text.push_str(&"  ".repeat(depth));
+                    line.text.push_str(&marker);
+                    line.text.push_str("  ");
                 }
             }
-            Event::End(TagEnd::Item | TagEnd::Paragraph) => {
-                page = line.text_block(page, &mut blocks, em, leading)
+            Event::End(TagEnd::Item) => {
+                page = line.text_block(page, &mut blocks, em, leading);
+                line.marker = None;
+            }
+            Event::End(TagEnd::Paragraph) => {
+                page = line.text_block(page, &mut blocks, em, leading);
             }
             Event::HardBreak | Event::SoftBreak => line.text.push('\n'),
             Event::Rule => {

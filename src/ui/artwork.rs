@@ -441,3 +441,48 @@ mod tests {
         }
     }
 }
+
+/// Still light behind the moving Guide. Keep the texture out of the animated
+/// portrait buffers and cache only the two possible paper/graphite variants.
+#[cfg(target_os = "macos")]
+pub fn night_sky() -> Div {
+    thread_local! {
+        static DARK: Arc<RenderImage> = sky_plate("#fff3d7", "#adb9de");
+        static LIGHT: Arc<RenderImage> = sky_plate("#6d4a2b", "#69749c");
+    }
+    let plate = if look().scheme.light() { &LIGHT } else { &DARK };
+    div()
+        .absolute()
+        .inset_0()
+        .child(img(plate.with(Arc::clone)).size_full())
+}
+
+#[cfg(target_os = "macos")]
+fn sky_plate(star: &str, haze: &str) -> Arc<RenderImage> {
+    let mut svg = format!(
+        r##"<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512">
+    <defs><radialGradient id="light"><stop stop-color="{haze}" stop-opacity=".27"/>
+    <stop offset=".62" stop-color="{haze}" stop-opacity=".09"/>
+    <stop offset="1" stop-color="{haze}" stop-opacity="0"/></radialGradient></defs>
+    <circle cx="256" cy="256" r="256" fill="url(#light)"/>
+    <g fill="{star}">"##
+    );
+    // A sparse outer field leaves the face and the moving orbit unobstructed.
+    for i in 0..84 {
+        let (y, x) = (i as f32 * 2.399_963).sin_cos();
+        let r = (i * 71 % 132 + 122) as f32;
+        let (x, y) = (256. + r * x, 256. + r * y);
+        if i % 13 == 0 {
+            write!(svg, r#"<path transform="translate({x} {y})" opacity=".72" d="M0 -6 Q.5 -.5 4 0 Q.5 .5 0 6 Q-.5 .5 -4 0 Q-.5 -.5 0 -6"/>"#).unwrap();
+        } else {
+            let radius = 0.6 + (i % 4) as f32 * 0.28;
+            write!(
+                svg,
+                r#"<circle cx="{x}" cy="{y}" r="{radius}" opacity=".42"/>"#
+            )
+            .unwrap();
+        }
+    }
+    svg.push_str("</g></svg>");
+    raster(&svg, 512, 512, false)
+}

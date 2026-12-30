@@ -82,6 +82,12 @@ pub fn surface<T: Styled>(v: T, level: Level) -> T {
     }
 }
 
+pub fn enamel(v: Div, tone: u32) -> Div {
+    let c = colors();
+    v.bg(light(mix(c.panel, tone, 19), mix(c.deep, tone, 6), 145.))
+        .border_color(rgb(mix(c.edge, tone, 22)))
+}
+
 pub fn number(value: impl Into<SharedString>, size: u16, color: u32) -> Div {
     txt(value, size, color)
         .font_family(look().mono())

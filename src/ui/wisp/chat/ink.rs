@@ -1,5 +1,7 @@
 //! Shape complete words in the real bubble, then paint the incoming glyphs
 //! on the companion display clock. This keeps the lesson and old turns cached.
+#[cfg(target_os = "macos")]
+mod tail;
 use super::*;
 use std::cell::RefCell;
 
@@ -156,6 +158,10 @@ pub(super) struct Ink {
     staged: Rc<Cell<bool>>,
     #[cfg(target_os = "macos")]
     prepared: Rc<str>,
+    #[cfg(target_os = "macos")]
+    tail: Rc<RefCell<Option<tail::Tail>>>,
+    #[cfg(target_os = "macos")]
+    region: Rc<Cell<Option<Bounds<Pixels>>>>,
     destination: Rc<Cell<Option<Point<Pixels>>>>,
     #[cfg(not(target_family = "wasm"))]
     pen: Rc<Cell<Option<PenFrame>>>,
@@ -212,6 +218,22 @@ impl Ink {
     // clocks still see only the actual reply. Never reuse a revised prefix.
     #[cfg(target_os = "macos")]
     pub(super) fn prepare_stream(&mut self, reply: &str, target: &str, animate: bool) -> bool {
+        if animate
+            && self.staged.get()
+            && !Self::simple(reply)
+            && target.starts_with(reply)
+            && let Some(region) = self.region.get()
+            && let Some(tail) = self.tail.borrow_mut().as_mut()
+            && let Some(tip) = tail.extend(reply, region)
+        {
+            self.destination.set(Some(tip));
+            return false;
+        }
+        // Keep the last visible letters until the replacement transcript
+        // reaches prepaint. A display tick may precede the next layout.
+        if Self::simple(reply) {
+            self.tail.borrow_mut().take();
+        }
         if !animate || !self.staged.get() || !Self::simple(reply) || !target.starts_with(reply) {
             self.prepared = Rc::default();
             return true;
@@ -390,11 +412,19 @@ impl Ink {
         }
     }
 
-    pub fn track(&self, body: Div, last: Option<(TextLayout, usize)>) -> Div {
+    pub fn track(&self, body: Div, last: Option<(TextLayout, usize)>, _reply: &str) -> Div {
+        #[cfg(target_os = "macos")]
+        let (tail, source) = (self.tail.clone(), _reply.to_owned());
         let destination = self.destination.clone();
         body.relative().child(
             canvas(
                 move |bounds, w, _| {
+                    #[cfg(target_os = "macos")]
+                    {
+                        *tail.borrow_mut() = last
+                            .clone()
+                            .and_then(|(layout, len)| tail::Tail::new(source, layout, len, w));
+                    }
                     let tip = last
                         .and_then(|(layout, len)| {
                             Some(
@@ -565,11 +595,21 @@ pub(in super::super) struct Writing {
 }
 #[cfg(not(target_family = "wasm"))]
 impl Writing {
+    fn latest(&self) -> Option<Instant> {
+        #[cfg(target_os = "macos")]
+        if let Some(at) = self.ink.tail.borrow().as_ref().and_then(|t| t.updated) {
+            return Some(at);
+        }
+        self.last_delta
+    }
     pub fn paint(&self, offset: Point<Pixels>, w: &mut impl InkPainter) {
         let t = self.elapsed + self.sampled.elapsed().as_millis() as u64;
         if self.formatted {
-            self.ink
-                .write_rich(t, self.last_delta, self.crew, offset, w);
+            #[cfg(target_os = "macos")]
+            if let Some(tail) = self.ink.tail.borrow().as_ref() {
+                tail.paint(offset, w);
+            }
+            self.ink.write_rich(t, self.latest(), self.crew, offset, w);
         } else {
             self.ink.paint(t, self.crew, offset, w);
         }
@@ -577,7 +617,7 @@ impl Writing {
     #[cfg(target_os = "macos")]
     pub fn settled(&self) -> bool {
         if self.formatted {
-            self.last_delta
+            self.latest()
                 .is_some_and(|last| last.elapsed().as_millis() >= SETTLE as u128)
         } else {
             let elapsed = self.elapsed + self.sampled.elapsed().as_millis() as u64;
@@ -601,7 +641,9 @@ impl Writing {
             layout.bounds().dilate(px(42.)).intersect(&mask.bounds)
         };
         let region = region.intersect(&Bounds::new(Point::default(), w.viewport_size()));
-        cover(region, w.scale_factor())
+        let region = cover(region, w.scale_factor());
+        self.ink.region.set(region);
+        region
     }
 }
 
@@ -699,7 +741,10 @@ impl Chat {
                         sampled: Instant::now(),
                     });
                 #[cfg(target_os = "macos")]
-                ink.staged.set(false);
+                {
+                    ink.staged.set(false);
+                    ink.region.set(None);
+                }
                 #[cfg(target_os = "macos")]
                 if stage.is_some() {
                     let separate = _owner

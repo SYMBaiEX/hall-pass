@@ -505,6 +505,10 @@ impl Hall {
                     .child(txt(shortcut, ty::META, colors().soft))
                     .child(txt("Esc   Close", ty::META, colors().soft))
             });
+        let mut sections = Some(settings_tabs(cx, self.settings.tab, width, top_tabs));
+        let heading = heading.when(cfg!(target_os = "macos") && dense_tabs, |v| {
+            v.child(div().flex_1()).children(sections.take())
+        });
         let mut nav = col()
             .flex_none()
             .when(!top_tabs, |v| v.w(px(ui::SIDEBAR)))
@@ -519,7 +523,7 @@ impl Hall {
             }))
             .gap(px(if dense_tabs { space::XXS } else { space::XS }))
             .child(heading);
-        nav = nav.child(settings_tabs(cx, self.settings.tab, width, top_tabs));
+        nav = nav.children(sections);
         nav = nav.when(!top_tabs && show_shortcuts, |v| {
             v.child(div().flex_1())
                 .child(txt(shortcut, ty::META, colors().soft))
