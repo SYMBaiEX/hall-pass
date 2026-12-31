@@ -26,6 +26,18 @@ const TITLE_TARGET: usize = 36;
 const TITLE_LIMIT: usize = 48;
 const TITLE_PHRASE_MIN: usize = 18;
 
+fn draft_preview(text: &str) -> Option<String> {
+    let text = text.trim();
+    if text.is_empty() {
+        return None;
+    }
+    let excerpt: String = text.chars().take(140).collect();
+    Some(format!(
+        "Draft · {}",
+        excerpt.split_whitespace().collect::<Vec<_>>().join(" ")
+    ))
+}
+
 fn finish_title(chars: &[char]) -> String {
     chars
         .iter()
@@ -524,6 +536,7 @@ impl Chat {
                 );
         }
         let query = self.search.read(cx).value().trim().to_lowercase();
+        let composer = self.composer.read(cx).value();
         let mut list = col()
             .min_h_0()
             .flex_1()
@@ -551,7 +564,20 @@ impl Chat {
                 }
                 let current = self.book.active == Some(t.id);
                 let deleting = matches!(mode, DeleteChat(key) if key == t.id);
-                let open = key_tap(cx, format!("Open {}", t.title), Act::Chat(OpenChat(t.id)))
+                let draft = if current {
+                    draft_preview(&composer)
+                } else {
+                    self.drafts
+                        .get(&(id, Some(t.id)))
+                        .and_then(|text| draft_preview(text))
+                };
+                let has_draft = draft.is_some();
+                let label = if has_draft {
+                    format!("Open {}, unsent draft", t.title)
+                } else {
+                    format!("Open {}", t.title)
+                };
+                let open = key_tap(cx, label, Act::Chat(OpenChat(t.id)))
                     .track_focus(&row_focus(t.id, cx))
                     .flex()
                     .flex_col()
@@ -574,7 +600,14 @@ impl Chat {
                             .truncate()
                             .font_weight(FontWeight::SEMIBOLD),
                     )
-                    .child(txt(t.preview(), ty::CONTROL, c.soft).truncate())
+                    .child(
+                        txt(
+                            draft.unwrap_or_else(|| t.preview()),
+                            ty::CONTROL,
+                            if has_draft { c.accent } else { c.soft },
+                        )
+                        .truncate(),
+                    )
                     .child(
                         row()
                             .gap(px(space::XXS))
@@ -655,7 +688,11 @@ impl Chat {
                                         )
                                         .child(
                                             txt(
-                                                "This permanently removes the conversation from this device.",
+                                                if has_draft {
+                                                    "This permanently removes the conversation and its unsent draft from this device."
+                                                } else {
+                                                    "This permanently removes the conversation from this device."
+                                                },
                                                 ty::META,
                                                 c.soft,
                                             )
@@ -754,6 +791,19 @@ mod tests {
             topic: Quiz(1),
             lesson: None,
         }
+    }
+
+    #[test]
+    fn draft_previews_keep_history_to_one_line() {
+        assert_eq!(super::draft_preview("  \n\t"), None);
+        assert_eq!(
+            super::draft_preview("  Explain\n  **this**  ").as_deref(),
+            Some("Draft · Explain **this**")
+        );
+        assert_eq!(
+            super::draft_preview(&"é".repeat(141)),
+            Some(format!("Draft · {}", "é".repeat(140)))
+        );
     }
 
     #[test]

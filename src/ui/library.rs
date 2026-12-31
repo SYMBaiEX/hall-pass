@@ -289,6 +289,8 @@ impl Hall {
                 meta += &format!("{separator}{d}{separator}{result}")
             }
             catalog::QueueRow {
+                #[cfg(target_os = "macos")]
+                bookmark: (key.clone(), self.p.bookmarks.contains(key)),
                 title: l.title.clone(),
                 meta,
                 status,

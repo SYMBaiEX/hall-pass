@@ -46,7 +46,7 @@ fn matches(
     c: &Course,
     l: &Lesson,
     profile: &Profile,
-    q: &str,
+    terms: &[&str],
     category: &str,
     filter: &str,
 ) -> bool {
@@ -64,18 +64,28 @@ fn matches(
     if !include {
         return false;
     }
-    q.is_empty()
-        || [
-            l.title.as_str(),
-            &l.body,
-            l.exercise.label(),
-            &c.title,
-            &m.title,
-            &l.exercise.task,
-            &m.author,
-        ]
-        .iter()
-        .any(|value| value.to_lowercase().contains(q))
+    if terms.is_empty() {
+        return true;
+    }
+    // Match across fields without folding the whole lesson for each term.
+    let mut remaining = terms.to_vec();
+    for field in [
+        l.title.as_str(),
+        &c.title,
+        &m.title,
+        l.exercise.label(),
+        &m.category,
+        &m.author,
+        &l.exercise.task,
+        &l.body,
+    ] {
+        let text = field.to_lowercase();
+        remaining.retain(|term| !text.contains(*term));
+        if remaining.is_empty() {
+            return true;
+        }
+    }
+    false
 }
 
 /// The latest submission wins, and only a matching exercise revision can be retried.
@@ -222,7 +232,8 @@ fn build_queue(
     filter: &str,
     earned: bool,
 ) -> Vec<String> {
-    let q = query.trim().to_lowercase();
+    let query = query.to_lowercase();
+    let q: Vec<_> = query.split_whitespace().collect();
     let mut out = Vec::new();
     if filter == "Missed" {
         return missed(lib, profile)

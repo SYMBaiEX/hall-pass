@@ -1919,6 +1919,8 @@ pub(super) const PRACTICE_FILTERS: [&str; 9] = [
 ];
 
 pub(super) struct QueueRow {
+    #[cfg(target_os = "macos")]
+    pub bookmark: (String, bool),
     pub title: String,
     pub meta: String,
     pub status: &'static str,
@@ -2372,95 +2374,134 @@ impl<P: Progress> View<'_, P> {
                 for index in range {
                     let entry = row_at(index);
                     let status = entry.status;
-                    queue = queue.child(
-                        tap(
-                            cx,
-                            format!("{status} · {}", entry.title),
-                            entry.action.clone(),
-                        )
-                        .rounded(px(look().corner(radius::CONTROL)))
-                        .border_1()
-                        .border_color(rgb(colors().edge))
-                        .bg(material::fill(Level::Frame))
-                        .when(!look().modern(), |v| {
-                            v.hover(|v| v.border_color(rgb(colors().accent)))
-                        })
-                        .when(look().modern(), |v| {
-                            v.rounded(px(0.))
-                                .border_0()
-                                .hover(|v| v.bg(rgb(colors().hover)))
-                        })
-                        .py(px(if look().modern() {
-                            if cramped { space::TINY } else { space::XS }
-                        } else {
-                            space::SM
-                        }))
-                        .px(px(look().space(if cramped {
-                            space::MD
-                        } else {
-                            space::LG
-                        })))
-                        .child(
-                            row()
-                                .when(cramped, |v| v.items_center())
-                                .gap(px(look().space(if cramped {
-                                    space::SM
-                                } else {
-                                    space::MD
-                                })))
-                                .child(jewel(entry.done, entry.due, mark::SMALL as f32))
-                                .child(
-                                    col()
-                                        .flex_1()
+                    let open = tap(
+                        cx,
+                        format!("{status} · {}", entry.title),
+                        entry.action.clone(),
+                    )
+                    .rounded(px(look().corner(radius::CONTROL)))
+                    .border_1()
+                    .border_color(rgb(colors().edge))
+                    .bg(material::fill(Level::Frame))
+                    .when(!look().modern(), |v| {
+                        v.hover(|v| v.border_color(rgb(colors().accent)))
+                    })
+                    .when(look().modern(), |v| {
+                        v.rounded(px(0.))
+                            .border_0()
+                            .hover(|v| v.bg(rgb(colors().hover)))
+                    })
+                    .py(px(if look().modern() {
+                        if cramped { space::TINY } else { space::XS }
+                    } else {
+                        space::SM
+                    }))
+                    .px(px(look().space(if cramped {
+                        space::MD
+                    } else {
+                        space::LG
+                    })))
+                    .child(
+                        row()
+                            .when(cramped, |v| v.items_center())
+                            .gap(px(look().space(if cramped {
+                                space::SM
+                            } else {
+                                space::MD
+                            })))
+                            .child(jewel(entry.done, entry.due, mark::SMALL as f32))
+                            .child(
+                                col()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .child(
+                                        title(
+                                            entry.title.clone(),
+                                            if look().modern() {
+                                                ty::BODY
+                                            } else {
+                                                ty::ROW_TITLE
+                                            },
+                                        )
                                         .min_w_0()
-                                        .child(
-                                            title(
-                                                entry.title.clone(),
-                                                if look().modern() {
-                                                    ty::BODY
-                                                } else {
-                                                    ty::ROW_TITLE
-                                                },
-                                            )
+                                        .truncate()
+                                        .when(cramped, |v| v.line_height(relative(1.12))),
+                                    )
+                                    .child(
+                                        txt(entry.meta.clone(), ty::META, colors().soft)
                                             .min_w_0()
                                             .truncate()
-                                            .when(cramped, |v| v.line_height(relative(1.12))),
-                                        )
-                                        .child(
-                                            txt(entry.meta.clone(), ty::META, colors().soft)
-                                                .min_w_0()
-                                                .truncate()
-                                                .when(cramped, |v| v.line_height(relative(1.15))),
-                                        ),
-                                )
-                                .child(
-                                    txt(
-                                        if cramped && viewport().inner() < 520. {
-                                            match status {
-                                                "Review due" => "Due",
-                                                "Completed" => "Done",
-                                                _ => status,
-                                            }
-                                        } else {
-                                            status
-                                        },
-                                        if cramped { ty::META } else { ty::CONTROL },
+                                            .when(cramped, |v| v.line_height(relative(1.15))),
+                                    ),
+                            )
+                            .child(
+                                txt(
+                                    if cramped && viewport().inner() < 520. {
                                         match status {
-                                            "Completed" => colors().green,
-                                            "Review due" => colors().flame,
-                                            "Continue" => colors().ink,
-                                            _ => colors().soft,
-                                        },
-                                    )
-                                    .flex_none(),
+                                            "Review due" => "Due",
+                                            "Completed" => "Done",
+                                            _ => status,
+                                        }
+                                    } else {
+                                        status
+                                    },
+                                    if cramped { ty::META } else { ty::CONTROL },
+                                    match status {
+                                        "Completed" => colors().green,
+                                        "Review due" => colors().flame,
+                                        "Continue" => colors().ink,
+                                        _ => colors().soft,
+                                    },
                                 )
-                                .child(icon(
-                                    "chevron-right",
-                                    if cramped { mark::SMALL } else { mark::MEDIUM },
-                                    colors().soft,
-                                )),
-                        ),
-                    )
+                                .flex_none(),
+                            )
+                            .child(icon(
+                                "chevron-right",
+                                if cramped { mark::SMALL } else { mark::MEDIUM },
+                                colors().soft,
+                            )),
+                    );
+                    #[cfg(target_os = "macos")]
+                    let open = {
+                        let (key, saved) = entry.bookmark;
+                        let hint = if saved {
+                            "Remove bookmark"
+                        } else {
+                            "Bookmark exercise"
+                        };
+                        let toggle = tap(
+                            cx,
+                            format!("{hint} · {}", entry.title),
+                            Act::PracticeBookmark(key),
+                        )
+                        .flex()
+                        .flex_none()
+                        .items_center()
+                        .justify_center()
+                        .size(px(32.))
+                        .mr(px(space::XS))
+                        .rounded(px(look().corner(radius::CONTROL)))
+                        .hover(|v| v.bg(rgb(colors().hover)))
+                        .tooltip(move |w, cx| {
+                            gpui_component::tooltip::Tooltip::new(hint).build(w, cx)
+                        })
+                        .child(icon(
+                            if saved { "bookmark-check" } else { "bookmark" },
+                            mark::MEDIUM,
+                            if saved { colors().flame } else { colors().soft },
+                        ));
+                        #[cfg(feature = "visual-tests")]
+                        let toggle = if index == 0 {
+                            smoke::companion::probe(toggle, "practice-bookmark")
+                        } else {
+                            toggle
+                        };
+                        row()
+                            .bg(material::fill(Level::Frame))
+                            .child(open.min_w_0().flex_1())
+                            .child(toggle)
+                    };
+                    queue = queue.child(open);
                 }
                 #[cfg(target_os = "macos")]
                 let queue = div().child(mac::motion::settle(

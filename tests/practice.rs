@@ -135,3 +135,15 @@ fn corrupt_or_unwritable_record_is_an_error_but_a_missing_one_is_fresh() -> Resu
     assert_eq!(fs::read(&file)?, b"{broken");
     Ok(())
 }
+
+#[test]
+fn practice_search_combines_fields_without_bypassing_bookmarks() -> Result<()> {
+    let lib = library()?;
+    let mut p = Profile::default();
+    let key = "org.hallpass.web/elapsed".to_owned();
+    p.bookmarks.insert(key.clone());
+    let search = |q| practice::available(&lib, &p, q, "Data Science", "Bookmarks");
+    assert_eq!(search("  LOGGER    gaps intervals "), [key]);
+    assert!(search("gaps absentword").is_empty());
+    Ok(())
+}
