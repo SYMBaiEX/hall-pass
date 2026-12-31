@@ -129,13 +129,51 @@ impl Thread {
             })
             .to_string()
     }
-    pub fn matches(&self, q: &str) -> bool {
-        q.is_empty()
-            || self.title.to_lowercase().contains(q)
-            || self.turns.iter().any(|t| {
-                t.question.to_lowercase().contains(q) || t.reply.to_lowercase().contains(q)
-            })
+    fn search_preview(&self, query: &str, draft: &str) -> Option<String> {
+        if query.is_empty() {
+            return Some(draft_preview(draft).unwrap_or_else(|| self.preview()));
+        }
+        if let Some(hit) = excerpt(draft, query) {
+            return Some(format!("Draft · {hit}"));
+        }
+        if self.title.to_lowercase().contains(query) {
+            return Some(draft_preview(draft).unwrap_or_else(|| self.preview()));
+        }
+        self.turns.iter().rev().find_map(|turn| {
+            excerpt(&turn.question, query)
+                .map(|hit| format!("You · {hit}"))
+                .or_else(|| excerpt(&turn.reply, query))
+        })
     }
+
+    #[cfg(test)]
+    pub fn matches(&self, q: &str) -> bool {
+        self.search_preview(q, "").is_some()
+    }
+}
+
+// A byte offset in the folded string isn't necessarily a boundary in the original.
+fn excerpt(text: &str, query: &str) -> Option<String> {
+    let folded = text.to_lowercase();
+    let at = folded.find(query)?;
+    let mut offset = 0;
+    let start = text
+        .chars()
+        .take_while(|ch| {
+            offset += ch.to_lowercase().map(char::len_utf8).sum::<usize>();
+            offset <= at
+        })
+        .count()
+        .saturating_sub(16);
+    let mut chars = text.chars().skip(start);
+    let snippet: String = chars.by_ref().take(140).collect();
+    let snippet = snippet.split_whitespace().collect::<Vec<_>>().join(" ");
+    Some(format!(
+        "{}{}{}",
+        if start > 0 { "…" } else { "" },
+        snippet,
+        if chars.next().is_some() { "…" } else { "" }
+    ))
 }
 impl Book {
     pub fn current(&self) -> Option<&Thread> {
@@ -305,6 +343,45 @@ fn escape_cancels_delete(cx: &Cx, control: Stateful<Div>) -> Stateful<Div> {
 }
 
 impl Chat {
+    fn resume_unsent(&self) -> Choice {
+        if self.book.active.is_none() {
+            BackToChat
+        } else {
+            NewChat
+        }
+    }
+
+    fn draft_for<'a>(&'a self, id: Character, key: Option<u64>, composer: &'a str) -> &'a str {
+        if self.book.active == key {
+            composer
+        } else {
+            self.drafts.get(&(id, key)).map_or("", String::as_str)
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    pub(super) fn first_hit(&self, id: Character, cx: &Cx) -> Option<Choice> {
+        let query = self.search.read(cx).value().trim().to_lowercase();
+        if self.library != Some(History) || query.is_empty() {
+            return None;
+        }
+        let composer = self.composer.read(cx).value();
+        if excerpt(self.draft_for(id, None, &composer), &query).is_some() {
+            return Some(self.resume_unsent());
+        }
+        [true, false].into_iter().find_map(|pinned| {
+            self.book
+                .threads
+                .iter()
+                .find(|t| {
+                    t.pinned == pinned
+                        && t.search_preview(&query, self.draft_for(id, Some(t.id), &composer))
+                            .is_some()
+                })
+                .map(|t| OpenChat(t.id))
+        })
+    }
+
     pub(super) fn manage(&mut self, choice: Choice, id: Character, w: &mut Window, cx: &mut Cx) {
         let mut mode = Some(History);
         let before = self.library;
@@ -417,12 +494,14 @@ impl Chat {
                 self.search.update(cx, |s, cx| s.focus(w, cx));
             } else if choice == History {
                 let query = self.search.read(cx).value().trim().to_lowercase();
-                if self
-                    .book
-                    .threads
-                    .iter()
-                    .any(|t| t.id == key && t.matches(&query))
-                {
+                if self.book.threads.iter().any(|t| {
+                    t.id == key
+                        && t.search_preview(
+                            &query,
+                            self.draft_for(id, Some(key), &self.composer.read(cx).value()),
+                        )
+                        .is_some()
+                }) {
                     let focus = row_focus(key, cx);
                     w.focus(&focus, cx);
                 } else {
@@ -545,14 +624,39 @@ impl Chat {
             .track_scroll(&self.list_scroll)
             .pr(px(space::XS));
         let mut count = 0;
+        // A first message has no stored thread yet. NewChat restores its composer.
+        let unsent = self.draft_for(id, None, &composer);
+        let preview = if query.is_empty() {
+            draft_preview(unsent)
+        } else {
+            excerpt(unsent, &query).map(|hit| format!("Draft · {hit}"))
+        };
+        if let Some(preview) = preview {
+            list = list.child(
+                key_tap(cx, "Resume unsent message", Act::Chat(self.resume_unsent()))
+                    .flex()
+                    .flex_col()
+                    .flex_none()
+                    .min_w_0()
+                    .p(px(space::SM))
+                    .rounded(px(look().corner(radius::CARD)))
+                    .bg(rgb(c.panel))
+                    .hover(|v| v.bg(rgb(c.hover)))
+                    .child(
+                        txt("Resume unsent message", ty::BODY, c.ink)
+                            .font_weight(FontWeight::SEMIBOLD),
+                    )
+                    .child(txt(preview, ty::CONTROL, c.accent).truncate()),
+            );
+            count += 1;
+        }
         for pinned in [true, false] {
             let mut first = true;
-            for t in self
-                .book
-                .threads
-                .iter()
-                .filter(|t| t.pinned == pinned && t.matches(&query))
-            {
+            for t in self.book.threads.iter().filter(|t| t.pinned == pinned) {
+                let draft = self.draft_for(id, Some(t.id), &composer);
+                let Some(preview) = t.search_preview(&query, draft) else {
+                    continue;
+                };
                 if first {
                     list = list.child(
                         txt(if pinned { "Pinned" } else { "Recent" }, ty::CONTROL, c.ink)
@@ -564,14 +668,8 @@ impl Chat {
                 }
                 let current = self.book.active == Some(t.id);
                 let deleting = matches!(mode, DeleteChat(key) if key == t.id);
-                let draft = if current {
-                    draft_preview(&composer)
-                } else {
-                    self.drafts
-                        .get(&(id, Some(t.id)))
-                        .and_then(|text| draft_preview(text))
-                };
-                let has_draft = draft.is_some();
+                let has_draft = !draft.trim().is_empty();
+                let showing_draft = has_draft && preview.starts_with("Draft · ");
                 let label = if has_draft {
                     format!("Open {}, unsent draft", t.title)
                 } else {
@@ -602,15 +700,18 @@ impl Chat {
                     )
                     .child(
                         txt(
-                            draft.unwrap_or_else(|| t.preview()),
+                            preview,
                             ty::CONTROL,
-                            if has_draft { c.accent } else { c.soft },
+                            if showing_draft { c.accent } else { c.soft },
                         )
                         .truncate(),
                     )
                     .child(
                         row()
                             .gap(px(space::XXS))
+                            .when(has_draft && !showing_draft, |v| {
+                                v.child(txt("Draft", ty::LABEL, c.accent))
+                            })
                             .when(current, |v| {
                                 v.child(
                                     txt("Current", ty::LABEL, c.accent)
@@ -773,7 +874,11 @@ impl Chat {
                 )
                 .child(button("New chat", "plus", NewChat, false)),
         )
-        .child(Input::new(&self.search).aria_label("Search conversations"))
+        .child(
+            Input::new(&self.search)
+                .cleanable(true)
+                .aria_label("Search conversations and drafts"),
+        )
         .child(list.vertical_scrollbar(&self.list_scroll))
     }
 }

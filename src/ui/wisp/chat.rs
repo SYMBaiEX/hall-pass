@@ -133,11 +133,18 @@ impl Chat {
         )
         .detach();
         let search = cx.new(|cx| InputState::new(w, cx).placeholder("Search conversations…"));
-        cx.subscribe(&search, |h, _, event: &InputEvent, cx| {
-            if matches!(event, InputEvent::Change) {
+        cx.subscribe_in(&search, w, |h, _, event: &InputEvent, _w, cx| match event {
+            InputEvent::Change => {
                 h.chat.list_scroll.set_offset(Default::default());
                 cx.notify();
             }
+            #[cfg(target_os = "macos")]
+            InputEvent::PressEnter { .. } => {
+                if let Some(choice) = h.chat.first_hit(look().crew.selected, cx) {
+                    h.act(Act::Chat(choice), _w, cx);
+                }
+            }
+            _ => {}
         })
         .detach();
         let rename = cx.new(|cx| InputState::new(w, cx));
@@ -783,6 +790,20 @@ impl Hall {
         } else {
             space::XS
         }));
+        // Scope Find to the focused conversation, including the floating Guide
+        // above a searchable page. Never interrupt rename or delete confirmation.
+        #[cfg(target_os = "macos")]
+        let frame = frame.when(matches!(chat.library, None | Some(History)), |v| {
+            v.key_context("Browse")
+                .on_action(cx.listener(|h, _: &crate::ui::FindHere, w, cx| {
+                    cx.stop_propagation();
+                    h.act(Act::Chat(History), w, cx);
+                    h.chat.search.update(cx, |field, cx| {
+                        field.focus(w, cx);
+                        field.select_all(w, cx);
+                    });
+                }))
+        });
         if let Some(mode) = chat.library {
             return frame
                 .child(chat.library_view(id, mode, cx))
