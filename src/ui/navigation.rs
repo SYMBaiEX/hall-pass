@@ -300,9 +300,20 @@ impl Hall {
                     } else {
                         ""
                     };
+                    let note = if cfg!(target_os = "macos")
+                        && self
+                            .p
+                            .notes
+                            .get(&key)
+                            .is_some_and(|note| !note.trim().is_empty())
+                    {
+                        " · Notes"
+                    } else {
+                        ""
+                    };
                     chapter_lessons.push(Destination {
                         uid: key.clone(),
-                        label: format!("{}. {}{status}{saved}", i + 1, lesson.title),
+                        label: format!("{}. {}{status}{saved}{note}", i + 1, lesson.title),
                         current: active,
                     });
                 }

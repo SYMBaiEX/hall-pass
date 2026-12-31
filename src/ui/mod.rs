@@ -80,6 +80,7 @@ actions!(
         Quit,
         RunCheck,
         SubmitAnswer,
+        OpenLessonNote,
         OpenSettings,
         CloseSettings,
         ToggleSidebar,
@@ -174,6 +175,12 @@ pub fn run() {
                 #[cfg(not(target_os = "ios"))]
                 KeyBinding::new("ctrl-q", Quit, None),
             ]);
+            #[cfg(target_os = "macos")]
+            cx.bind_keys([KeyBinding::new(
+                "cmd-shift-n",
+                OpenLessonNote,
+                Some("Workspace"),
+            )]);
             let (run, submit) = if cfg!(target_os = "macos") {
                 ("cmd-enter", "cmd-shift-enter")
             } else {
@@ -376,6 +383,8 @@ enum Act {
     Pick(Page),
     #[cfg(target_os = "macos")]
     PickPractice(&'static str),
+    #[cfg(target_os = "macos")]
+    PickNote(String),
     SearchCourses(String),
     BrowsePath(String),
     ClearFilters,
@@ -430,6 +439,8 @@ enum Act {
     Motion,
 }
 struct Visit {
+    #[cfg(target_os = "macos")]
+    notes_open: bool,
     // Keep just the positions, never prediction text, subscriptions or images.
     #[cfg(target_os = "macos")]
     reading_offsets: [Point<Pixels>; 3],
@@ -920,6 +931,8 @@ impl Hall {
         let study = matches!(self.page, Page::Study(_));
         Visit {
             #[cfg(target_os = "macos")]
+            notes_open: self.show_notes,
+            #[cfg(target_os = "macos")]
             reading_offsets: [
                 self.reader_session.overview_scroll.offset(),
                 self.reader_session.reading_scroll.offset(),
@@ -978,6 +991,7 @@ impl Hall {
             self.reader_session.overview_scroll.set_offset(overview);
             self.reader_session.reading_scroll.set_offset(reading);
             self.reader_session.example_scroll.set_offset(example);
+            self.show_notes = visit.notes_open;
             self.lesson_stage = visit.lesson_stage;
             self.example_part = visit.example_part;
             self.show_task = visit.show_task;
@@ -1441,6 +1455,20 @@ impl Hall {
                     .flex_1()
                     .min_h_0()
                     .key_context("Workspace")
+                    .map(|view| {
+                        #[cfg(not(target_os = "macos"))]
+                        return view;
+                        #[cfg(target_os = "macos")]
+                        view.on_action(cx.listener(|s, _: &OpenLessonNote, w, cx| {
+                            if !s.finder.open
+                                && !s.settings.open
+                                && !s.player.open
+                                && !s.workshop_open
+                            {
+                                s.open_lesson_note(w, cx);
+                            }
+                        }))
+                    })
                     .on_action(cx.listener(|s, _: &RunCheck, w, cx| s.act(Act::Run(false), w, cx)))
                     .on_action(
                         cx.listener(|s, _: &SubmitAnswer, w, cx| s.act(Act::Run(true), w, cx)),

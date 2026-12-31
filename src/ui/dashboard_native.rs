@@ -116,6 +116,8 @@ impl Hall {
         dashboard::Dashboard {
             #[cfg(not(target_os = "ios"))]
             path_menu,
+            #[cfg(target_os = "macos")]
+            practice_links: self.home_practice_links(cx),
             #[cfg(target_os = "ios")]
             path_title: &m.title,
             path_id: &m.id,
@@ -201,6 +203,26 @@ impl Hall {
         }
         .render(cx)
     }
+    #[cfg(target_os = "macos")]
+    fn home_practice_links(&self, cx: &Cx) -> Vec<AnyElement> {
+        // Use the same unlocked exercises as Practice, including revision checks.
+        [
+            ("Missed", "Retry missed", !self.p.missed.is_empty()),
+            ("Due", "Review due", !self.p.reviews.is_empty()),
+            ("Bookmarks", "Saved exercises", !self.p.bookmarks.is_empty()),
+        ]
+        .into_iter()
+        .filter(|&(_, _, has_work)| has_work)
+        .filter_map(|(filter, label, _)| {
+            let count = practice::available(&self.lib, &self.p, "", "", filter).len();
+            (count > 0).then(|| {
+                link(cx, &format!("{label} · {count}"), Act::PickPractice(filter))
+                    .into_any_element()
+            })
+        })
+        .collect()
+    }
+
     #[cfg(not(target_os = "ios"))]
     fn empty_home(&self, cx: &Cx) -> Div {
         let width = viewport().inner();

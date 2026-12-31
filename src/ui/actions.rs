@@ -253,7 +253,10 @@ impl Hall {
         if self.finder.open
             && matches!(
                 a,
-                PickPractice(_) | OpenWorkshop | Settings(appearance::Change::OpenTab(_))
+                PickPractice(_)
+                    | PickNote(_)
+                    | OpenWorkshop
+                    | Settings(appearance::Change::OpenTab(_))
             )
         {
             self.toggle_finder(w, cx);
@@ -417,6 +420,20 @@ impl Hall {
             Back => self.revisit(false, w, cx),
             Forward => self.revisit(true, w, cx),
             Finder => self.toggle_finder(w, cx),
+            #[cfg(target_os = "macos")]
+            PickNote(key) => {
+                let target = Page::Study(key);
+                if self.page != target {
+                    if self.blocked(&target, false, cx) {
+                        return;
+                    }
+                    self.p.end_practice();
+                    self.queue.clear();
+                    self.p.in_plan = false;
+                    self.go(target, w, cx);
+                }
+                self.open_lesson_note(w, cx);
+            }
             #[cfg(target_os = "macos")]
             PickPractice(filter) => {
                 self.go(Page::Practice, w, cx);
@@ -603,7 +620,15 @@ impl Hall {
                 }
                 self.save();
             }
-            Notes => self.show_notes = !self.show_notes,
+            Notes => {
+                self.show_notes = !self.show_notes;
+                #[cfg(target_os = "macos")]
+                if self.show_notes {
+                    self.notes.update(cx, |field, cx| field.focus(w, cx));
+                } else if self.notes.read(cx).focus_handle(cx).is_focused(w) {
+                    w.focus(&self.focus, cx);
+                }
+            }
             Narrate => {
                 self.speech_error = false;
                 if self.reading.take().is_some() {

@@ -51,6 +51,19 @@ impl Hall {
         position.is_none()
     }
 
+    pub(super) fn open_lesson_note(&mut self, w: &mut Window, cx: &mut Cx) {
+        if !matches!(self.page, Page::Study(_)) {
+            return;
+        }
+        self.change_stage(Stage::Read, w, cx);
+        self.show_notes = true;
+        self.reader_session
+            .reading_scroll
+            .set_offset(Point::default());
+        self.notes.update(cx, |field, cx| field.focus(w, cx));
+        cx.notify();
+    }
+
     pub(super) fn change_stage(&mut self, stage: Stage, w: &mut Window, cx: &mut Cx) {
         let Page::Study(id) = &self.page else { return };
         let Some((_, _, _, lesson)) = self.lib.lookup(id) else {
