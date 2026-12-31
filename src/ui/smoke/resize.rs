@@ -607,6 +607,25 @@ pub(super) fn start(w: &Window, cx: &mut Cx) {
                     }
                 }
                 engineering::capture(cx, &format!("{pair}-{name}")).await;
+                #[cfg(target_os = "macos")]
+                if *name == "practice" && size.width >= px(1200.) && size.height >= px(840.) {
+                    let (first, active, saved) = this
+                        .update(cx, |v, cx| {
+                            let first = v.filtered(cx)[0].clone();
+                            let saved = v.p.bookmarks.contains(&first);
+                            (first, v.p.active.clone(), saved)
+                        })
+                        .unwrap();
+                    for expected in [!saved, saved] {
+                        companion::click(cx, "practice-bookmark");
+                        this.update(cx, |v, _| {
+                            assert_eq!(v.page, Page::Practice);
+                            assert_eq!(v.p.active, active);
+                            assert_eq!(v.p.bookmarks.contains(&first), expected);
+                        })
+                        .unwrap();
+                    }
+                }
                 let single_pane =
                     matches!(page, Page::Study(_)) && size.width < px(navigation_tokens::SPLIT);
                 if single_pane

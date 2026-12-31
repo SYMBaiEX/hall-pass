@@ -122,6 +122,17 @@ impl Stage {
     }
 }
 
+impl ReaderSession {
+    fn guided_scroll(&self, stage: Stage) -> &ScrollHandle {
+        match stage {
+            Stage::Overview => &self.overview_scroll,
+            Stage::Read => &self.reading_scroll,
+            Stage::Example => &self.example_scroll,
+            Stage::Exercise => unreachable!("exercise uses the full workspace"),
+        }
+    }
+}
+
 impl Hall {
     pub(in crate::ui) fn stage_tabs(&self, l: &Lesson, cx: &Cx) -> Div {
         let compact = viewport().inner() < 510.;
@@ -203,6 +214,7 @@ impl Hall {
             Stage::Example => self.walkthrough(lesson, cx),
             Stage::Exercise => unreachable!("exercise uses the full workspace"),
         };
+        let scroll = self.reader_session.guided_scroll(self.lesson_stage);
         let id = format!("guided-{}-{}-{:?}", m.id, lesson.id, self.lesson_stage);
         let page = col()
             .w_full()
@@ -224,10 +236,16 @@ impl Hall {
             .min_h_0()
             .flex_1()
             .child(self.lesson_toolbar(m, course, chapter, lesson, cx).0)
-            .child(shared::scroll_pane(
-                col().flex_1().min_h_0().child(page),
-                id,
-            ))
+            .child(
+                col()
+                    .flex_1()
+                    .min_h_0()
+                    .child(page)
+                    .id(SharedString::from(id))
+                    .overflow_y_scroll()
+                    .track_scroll(scroll)
+                    .vertical_scrollbar(scroll),
+            )
     }
 
     fn walkthrough(&self, lesson: &Lesson, cx: &Cx) -> Div {
@@ -364,7 +382,28 @@ fn secondary(cx: &Cx, label: &'static str, part: usize) -> Stateful<Div> {
 
 #[cfg(test)]
 mod tests {
-    use super::Example;
+    use super::{Example, ReaderSession, Stage, point, px};
+
+    #[test]
+    fn guided_positions_are_independent_and_local_to_the_open_lesson() {
+        let session = ReaderSession::default();
+        let stages = [
+            (Stage::Read, -240.),
+            (Stage::Example, -96.),
+            (Stage::Overview, -32.),
+        ];
+        for (stage, y) in stages {
+            session
+                .guided_scroll(stage)
+                .set_offset(point(px(0.), px(y)));
+        }
+
+        let next = ReaderSession::default();
+        for (stage, y) in stages {
+            assert_eq!(session.guided_scroll(stage).offset().y, px(y));
+            assert_eq!(next.guided_scroll(stage).offset().y, px(0.));
+        }
+    }
 
     #[test]
     fn preserves_paragraphs_and_complete_code_blocks() {

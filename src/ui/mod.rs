@@ -398,6 +398,8 @@ enum Act {
     Reset,
     EditAnswer,
     Bookmark,
+    #[cfg(target_os = "macos")]
+    PracticeBookmark(String),
     Narrate,
     Hint,
     ExploreAnswer(lesson_twist::Action),

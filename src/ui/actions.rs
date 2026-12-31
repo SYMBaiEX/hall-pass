@@ -577,6 +577,15 @@ impl Hall {
             Run(submit) => self.execute(submit, w, cx),
             Reset => self.reset_answer(w, cx),
             EditAnswer => self.focus_answer(w, cx),
+            #[cfg(target_os = "macos")]
+            PracticeBookmark(key) => {
+                if self.page == Page::Practice && self.lib.lookup(&key).is_some() {
+                    if !self.p.bookmarks.remove(&key) {
+                        self.p.bookmarks.insert(key);
+                    }
+                    self.save();
+                }
+            }
             Bookmark => {
                 if !self.p.bookmarks.remove(&self.p.active) {
                     self.p.bookmarks.insert(self.p.active.clone());

@@ -66,6 +66,24 @@ impl Finder {
     }
 }
 
+// Keep single-term substring matching, but allow word prefixes in any order
+// for longer queries. Short terms like "ai" should not match inside "chain".
+fn multiword_match(query: &str, fields: &[&str]) -> bool {
+    let mut terms = query.split_whitespace();
+    terms.clone().nth(1).is_some()
+        && terms.all(|term| {
+            fields
+                .iter()
+                .any(|field| field.split_whitespace().any(|word| word.starts_with(term)))
+        })
+}
+
+fn path_match(title: &str, category: &str, query: &str) -> bool {
+    let title = title.to_lowercase();
+    let category = category.to_lowercase();
+    title.contains(query) || category == query || multiword_match(query, &[&title, &category])
+}
+
 // Use the sidebar name in results, while still accepting earlier page names.
 fn page_match(page: &Page, alias: &'static str, query: &str) -> Option<&'static str> {
     let label = desk::SECTIONS
@@ -73,7 +91,10 @@ fn page_match(page: &Page, alias: &'static str, query: &str) -> Option<&'static 
         .find(|(route, _)| route == page)
         .map(|(_, name)| desk::section_label(name))
         .unwrap_or(alias);
-    (label.to_lowercase().contains(query) || alias.to_lowercase().contains(query)).then_some(label)
+    let name = label.to_lowercase();
+    let alias = alias.to_lowercase();
+    (name.contains(query) || alias.contains(query) || multiword_match(query, &[&name, &alias]))
+        .then_some(label)
 }
 
 #[cfg(target_os = "macos")]
@@ -172,6 +193,19 @@ fn setting_matches(query: &str) -> Vec<Entry> {
                 })
         })
         .collect()
+}
+
+fn course_link(
+    query: String,
+    has_courses: bool,
+    no_matches: bool,
+) -> (&'static str, &'static str, String) {
+    if has_courses {
+        ("See all course results", "", query)
+    } else {
+        let detail = if no_matches { "No matches" } else { "" };
+        ("Browse all courses", detail, String::new())
+    }
 }
 
 struct Entry {
@@ -391,7 +425,7 @@ impl FinderHost {
             return entries;
         }
         for m in modules {
-            if m.title.to_lowercase().contains(&q) || m.category.to_lowercase() == q {
+            if path_match(&m.title, &m.category, &q) {
                 entries.push(Entry::new(
                     &m.title,
                     "Path",
@@ -400,7 +434,9 @@ impl FinderHost {
                 ));
             }
         }
-        for r in index.search(modules, &progress, &q, "", Default::default()) {
+        let courses = index.search(modules, &progress, &q, "", Default::default());
+        let has_courses = !courses.is_empty();
+        for r in courses {
             if entries.len() >= 8 {
                 break;
             }
@@ -433,11 +469,7 @@ impl FinderHost {
             entries.push(entry);
         }
         entries.truncate(8);
-        let (label, detail, query) = if entries.is_empty() {
-            ("Browse all courses", "No matches", String::new())
-        } else {
-            ("See all course results", "", q)
-        };
+        let (label, detail, query) = course_link(q, has_courses, entries.is_empty());
         entries.push(Entry::new(
             label,
             detail,
@@ -642,10 +674,42 @@ mod tests {
         assert_eq!(super::setting_matches("settings").len(), 8);
     }
 
+    #[test]
+    fn finder_matches_path_words_and_category_in_any_order() {
+        let matches = |query| super::path_match("Supply Chain Basics", "Business", query);
+        assert!(matches("bas   supp"));
+        assert!(matches("bus chain"));
+        assert!(matches("upply"));
+        assert!(matches("business"));
+        assert!(!matches("ai basics"));
+        assert!(!matches("chain algebra"));
+    }
+
+    #[test]
+    fn finder_only_forwards_queries_with_course_results() {
+        use super::course_link;
+        assert_eq!(
+            course_link("binary".into(), true, false),
+            ("See all course results", "", "binary".into())
+        );
+        assert_eq!(
+            course_link("settings".into(), false, false),
+            ("Browse all courses", "", String::new())
+        );
+        assert_eq!(
+            course_link("missing".into(), false, true),
+            ("Browse all courses", "No matches", String::new())
+        );
+    }
+
     #[cfg(not(target_family = "wasm"))]
     #[test]
     fn finder_accepts_both_sidebar_and_earlier_page_names() {
         use super::{Page, page_match};
+        assert_eq!(
+            page_match(&Page::Plan, "Study plan", "pla  stu"),
+            Some("Study plan")
+        );
         for (page, alias, label) in [
             (Page::Home, "Dashboard", "Home"),
             (Page::Paths, "Learning paths", "My paths"),
