@@ -49,6 +49,8 @@ pub(super) struct CourseRow<'a> {
 pub(super) struct Dashboard<'a> {
     #[cfg(not(any(target_os = "ios", target_family = "wasm")))]
     pub path_menu: AnyElement,
+    #[cfg(target_os = "macos")]
+    pub practice_links: Vec<AnyElement>,
     #[cfg(any(target_os = "ios", target_family = "wasm"))]
     pub path_title: &'a str,
     pub path_id: &'a str,
@@ -341,6 +343,8 @@ impl Dashboard<'_> {
                     actions = actions.child(link(cx, "Next lesson", (self.open)(at + 1)));
                 }
             }
+            #[cfg(target_os = "macos")]
+            let actions = actions.children(self.practice_links);
             surface(col(), Level::Hero)
                 .rounded(px(look().corner(radius::CARD)))
                 .p(px(look().space(if narrow { space::MD } else { space::LG })))

@@ -33,6 +33,8 @@ pub(in crate::ui) enum Action {
     RemoveLesson,
     ChooseSolution(usize),
     MoveLesson(isize),
+    MoveChapter(isize),
+    MoveCourse(isize),
     ToggleProject,
     ToggleSequence,
     PreviewOpening,
@@ -783,9 +785,38 @@ impl Studio {
                 }
             }
         }
-        let lesson_count = doc.module().courses[current_course].chapters[current_chapter]
-            .lessons
-            .len();
+        let courses = &doc.module().courses;
+        let chapters = &courses[current_course].chapters;
+        let lesson_count = chapters[current_chapter].lessons.len();
+        let mut moves = Vec::new();
+        if current_chapter > 0 {
+            moves.push((
+                "Move chapter earlier".into(),
+                false,
+                Act::Workshop(Action::MoveChapter(-1)),
+            ));
+        }
+        if current_chapter + 1 < chapters.len() {
+            moves.push((
+                "Move chapter later".into(),
+                false,
+                Act::Workshop(Action::MoveChapter(1)),
+            ));
+        }
+        if current_course > 0 {
+            moves.push((
+                "Move course earlier".into(),
+                false,
+                Act::Workshop(Action::MoveCourse(-1)),
+            ));
+        }
+        if current_course + 1 < courses.len() {
+            moves.push((
+                "Move course later".into(),
+                false,
+                Act::Workshop(Action::MoveCourse(1)),
+            ));
+        }
         list.child(rule())
             .child(
                 row()
@@ -816,11 +847,19 @@ impl Studio {
                     .child(action("Add chapter", "plus", Action::AddChapter))
                     .child(action("Add course", "plus", Action::AddCourse)),
             )
-            .when(lesson_count > 1, |v| {
+            .when(lesson_count > 1 || !moves.is_empty(), |v| {
                 v.child(
                     row()
                         .flex_wrap()
                         .gap(px(space::XXS))
+                        .when(!moves.is_empty(), |v| {
+                            v.child(action_menu(
+                                cx,
+                                "workshop-reorder",
+                                "Reorder chapters or courses".into(),
+                                moves,
+                            ))
+                        })
                         .when(current_lesson > 0, |v| {
                             v.child(action("Move earlier", "chevron-up", Action::MoveLesson(-1)))
                         })
@@ -1430,6 +1469,14 @@ impl Hall {
                         if document.move_lesson(delta) {
                             studio.reload_editors(w, cx);
                         }
+                        Ok(())
+                    }
+                    Action::MoveChapter(delta) => {
+                        document.move_chapter(delta);
+                        Ok(())
+                    }
+                    Action::MoveCourse(delta) => {
+                        document.move_course(delta);
                         Ok(())
                     }
                     Action::ToggleProject => {

@@ -346,6 +346,7 @@ impl Hall {
             .child(group(
                 "Lessons",
                 &[
+                    ("Open lesson notes", "⇧ ⌘ N"),
                     ("Switch focused tabs", "← →"),
                     ("First or last tab", "Home End"),
                     ("Run a check", "⌘ Return"),

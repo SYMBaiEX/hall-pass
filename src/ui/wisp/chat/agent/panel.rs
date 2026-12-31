@@ -344,7 +344,6 @@ impl Hall {
             })
     }
     pub(in crate::ui::wisp::chat) fn rich_reply(&self, cx: &Cx, turn: &Turn, compact: bool) -> Div {
-        use gpui_component::clipboard::Clipboard;
         let c = colors();
         let mut reply = self
             .reply_frame(turn, compact)
@@ -443,37 +442,42 @@ impl Hall {
                     .child(icon("arrow-right", mark::MEDIUM, c.accent)),
             );
         }
-        reply.child(
-            row()
-                .gap(px(space::SM))
-                .child(
-                    Clipboard::new(("copy-guide", next_id()))
-                        .accessibility_label("Copy reply")
-                        .tooltip("Copy reply")
-                        .value(SharedString::from(turn.reply.clone())),
-                )
-                .child(
-                    key_tap(
-                        cx,
-                        "Edit question in composer",
-                        Act::GuideDraft(turn.question.clone()),
-                    )
-                    .flex()
-                    .items_center()
-                    .gap(px(space::TINY))
-                    .p(px(space::TINY))
-                    .rounded(px(look().corner(radius::CONTROL)))
-                    .hover(|v| v.bg(rgb(c.hover)))
-                    .child(icon("pencil", mark::SMALL, c.soft))
-                    .tooltip(|w, cx| {
-                        gpui_component::tooltip::Tooltip::new("Edit question in composer")
-                            .build(w, cx)
-                    }),
-                )
-                .when(has_prompt, |v| v.child(prompts)),
-        )
+        reply.child(Chat::reply_actions(cx, turn).when(has_prompt, |v| v.child(prompts)))
     }
 }
+
+impl Chat {
+    pub(in crate::ui::wisp::chat) fn reply_actions(cx: &Cx, turn: &Turn) -> Div {
+        use gpui_component::clipboard::Clipboard;
+        let c = colors();
+        row()
+            .gap(px(space::SM))
+            .child(
+                Clipboard::new(("copy-guide", next_id()))
+                    .accessibility_label("Copy reply")
+                    .tooltip("Copy reply")
+                    .value(SharedString::from(turn.reply.clone())),
+            )
+            .child(
+                key_tap(
+                    cx,
+                    "Edit question in composer",
+                    Act::GuideDraft(turn.question.clone()),
+                )
+                .flex()
+                .items_center()
+                .gap(px(space::TINY))
+                .p(px(space::TINY))
+                .rounded(px(look().corner(radius::CONTROL)))
+                .hover(|v| v.bg(rgb(c.hover)))
+                .child(icon("pencil", mark::SMALL, c.soft))
+                .tooltip(|w, cx| {
+                    gpui_component::tooltip::Tooltip::new("Edit question in composer").build(w, cx)
+                }),
+            )
+    }
+}
+
 fn action_details(
     hall: &Hall,
     offer: &dialogue::Offer,

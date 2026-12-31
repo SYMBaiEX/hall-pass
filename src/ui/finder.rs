@@ -392,7 +392,7 @@ impl FinderHost {
                 "Find in Hall Pass"
             } else {
                 if cfg!(target_os = "macos") {
-                    "Find a lesson, path, page or setting"
+                    "Search Hall Pass · Type “notes” for private notes"
                 } else {
                     "Find a lesson, course, path or page"
                 }
@@ -429,12 +429,92 @@ impl FinderHost {
         }
     }
 
+    // Only show personal writing after an explicit notes query. Ordinary
+    // course searches can be projected in class or shared on a call.
+    #[cfg(target_os = "macos")]
+    fn note_entries(&self, query: &str) -> Vec<Entry> {
+        let terms: Vec<_> = query.split_whitespace().collect();
+        let mut rows = Vec::new();
+        for (key, text) in &self.p.notes {
+            let text = text.trim();
+            if text.is_empty() {
+                continue;
+            }
+            let Some((path, course, _, lesson)) = self.lib.lookup(key) else {
+                continue;
+            };
+            if self.lib.prerequisite(&self.p, key, false).is_some()
+                && !matches!(&self.page, Page::Study(active) if active == key)
+            {
+                continue;
+            }
+            let preview = if terms.is_empty() {
+                text.lines().next().unwrap_or_default()
+            } else {
+                let title =
+                    format!("{} {} {}", path.title, course.title, lesson.title).to_lowercase();
+                let body = text.to_lowercase();
+                if !terms
+                    .iter()
+                    .all(|term| title.contains(*term) || body.contains(*term))
+                {
+                    continue;
+                }
+                text.lines()
+                    .find(|line| {
+                        let line = line.to_lowercase();
+                        terms.iter().any(|term| line.contains(*term))
+                    })
+                    .unwrap_or_else(|| text.lines().next().unwrap_or_default())
+            };
+            let preview: String = preview.trim().chars().take(120).collect();
+            rows.push(Entry::new(
+                &lesson.title,
+                &format!("{} · {preview}", course.title),
+                "notebook-pen",
+                Act::PickNote(key.clone()),
+            ));
+        }
+        rows.sort_by(|a, b| a.label.cmp(&b.label));
+        if rows.is_empty() {
+            if terms.is_empty()
+                && let Page::Study(key) = &self.page
+            {
+                rows.push(Entry::new(
+                    "Write a note",
+                    "Current lesson",
+                    "notebook-pen",
+                    Act::PickNote(key.clone()),
+                ));
+                return rows;
+            }
+            let (label, detail) = if terms.is_empty() {
+                ("Browse courses", "Open a lesson and press ⇧⌘N to write one")
+            } else {
+                ("Search courses instead", "No matching lesson notes")
+            };
+            rows.push(Entry::new(
+                label,
+                detail,
+                "book-open",
+                Act::SearchCourses(query.into()),
+            ));
+        }
+        rows
+    }
+
     fn destinations(&self, cx: &Cx) -> Vec<Entry> {
         #[cfg(target_family = "wasm")]
         use Page::{Achievements, Dashboard, Marketplace};
         #[cfg(not(target_family = "wasm"))]
         use Page::{Awards as Achievements, Home as Dashboard, Shop as Marketplace};
         let q = self.finder().input.read(cx).value().trim().to_lowercase();
+        #[cfg(target_os = "macos")]
+        if let Some(rest) = q.strip_prefix("notes")
+            && (rest.is_empty() || rest.starts_with(char::is_whitespace) || rest.starts_with(':'))
+        {
+            return self.note_entries(rest.trim_start_matches(':').trim());
+        }
         let mut entries = Vec::new();
         for (alias, symbol, page) in [
             ("Dashboard", "house", Dashboard),

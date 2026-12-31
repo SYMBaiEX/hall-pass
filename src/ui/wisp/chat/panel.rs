@@ -408,7 +408,15 @@ impl Chat {
             } else if matches!(turn.topic, AgentReply | Interrupted) {
                 rich(turn)
             } else {
-                bubble(false).child(txt(text.to_owned(), type_size, c.ink))
+                let reply = bubble(false).child(txt(text.to_owned(), type_size, c.ink));
+                #[cfg(target_os = "macos")]
+                let reply = col()
+                    .flex_none()
+                    .min_w_0()
+                    .gap(px(space::TINY))
+                    .child(reply)
+                    .child(Self::reply_actions(cx, turn));
+                reply
             };
             thread =
                 thread.child(if latest {

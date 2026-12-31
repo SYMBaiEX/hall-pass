@@ -181,6 +181,22 @@ fn next_id<'a>(prefix: &str, values: impl Iterator<Item = &'a str>) -> String {
     }
 }
 
+fn move_selected<T>(items: &mut Vec<T>, selected: &mut usize, delta: isize) -> bool {
+    let Some(next) = selected
+        .checked_add_signed(delta)
+        .filter(|&index| index < items.len())
+    else {
+        return false;
+    };
+    if next == *selected {
+        return false;
+    }
+    let item = items.remove(*selected);
+    items.insert(next, item);
+    *selected = next;
+    true
+}
+
 fn lines(text: &str) -> Vec<String> {
     text.lines()
         .map(str::trim)
@@ -615,22 +631,19 @@ impl Document {
         Ok(())
     }
 
+    pub(super) fn move_course(&mut self, delta: isize) {
+        move_selected(&mut self.module.courses, &mut self.selected.0, delta);
+    }
+
+    pub(super) fn move_chapter(&mut self, delta: isize) {
+        let chapters = &mut self.module.courses[self.selected.0].chapters;
+        move_selected(chapters, &mut self.selected.1, delta);
+    }
+
     pub(in crate::ui) fn move_lesson(&mut self, delta: isize) -> bool {
-        let (c, h, l) = self.selected;
+        let (c, h, _) = self.selected;
         let lessons = &mut self.module.courses[c].chapters[h].lessons;
-        let Some(next) = l
-            .checked_add_signed(delta)
-            .filter(|&index| index < lessons.len())
-        else {
-            return false;
-        };
-        if next == l {
-            return false;
-        }
-        let lesson = lessons.remove(l);
-        lessons.insert(next, lesson);
-        self.selected = (c, h, next);
-        true
+        move_selected(lessons, &mut self.selected.2, delta)
     }
 
     pub(in crate::ui) fn guidance(&self) -> Vec<String> {
@@ -944,6 +957,40 @@ mod tests {
             serde_json::to_value(&reopened.module).unwrap(),
             serde_json::to_value(&source).unwrap()
         );
+    }
+
+    #[test]
+    fn reordering_whole_courses_and_chapters_keeps_the_selected_lesson() {
+        let mut document = Document::new();
+        finish_selected(&mut document, "First course");
+        document.add_course().unwrap();
+        finish_selected(&mut document, "First chapter");
+        document.add_chapter().unwrap();
+        finish_selected(&mut document, "Sibling");
+        document.add_lesson().unwrap();
+        finish_selected(&mut document, "Selected");
+        let original = document.draft_bytes().unwrap();
+
+        document.move_chapter(-1);
+        document.move_course(-1);
+        document.move_chapter(-1);
+        document.move_course(-1);
+        let mut reopened = Document::open_bytes(&document.draft_bytes().unwrap()).unwrap();
+        assert_eq!(reopened.selection(), (0, 0, 1));
+        assert_eq!(reopened.snapshot().lesson_title, "Selected");
+        let titles: Vec<_> = reopened
+            .module
+            .ordered()
+            .map(|lesson| lesson.title.as_str())
+            .collect();
+        assert_eq!(
+            titles,
+            ["Sibling", "Selected", "First chapter", "First course"]
+        );
+
+        reopened.move_course(1);
+        reopened.move_chapter(1);
+        assert_eq!(reopened.draft_bytes().unwrap(), original);
     }
 
     #[test]
