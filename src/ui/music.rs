@@ -86,6 +86,24 @@ pub(super) enum Verb {
     Next,
 }
 
+fn transport_shortcut(
+    key: &str,
+    modifiers: Modifiers,
+    panel_focused: bool,
+    playing: bool,
+) -> Option<Verb> {
+    if modifiers != Modifiers::default() {
+        return None;
+    }
+    match key {
+        "left" => Some(Verb::Previous),
+        "right" => Some(Verb::Next),
+        // Focused buttons already handle Space on key release.
+        "space" if panel_focused => Some(Verb::SetPlaying(!playing)),
+        _ => None,
+    }
+}
+
 #[derive(Default, Debug, PartialEq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 enum State {
@@ -551,7 +569,15 @@ impl Player {
     fn popover_transport(&self, cx: &Cx) -> Div {
         let control = |verb, label, glyph, primary| {
             let c = colors();
+            let hint = match verb {
+                Verb::Previous => "Previous track (←)",
+                Verb::Next => "Next track (→)",
+                Verb::SetPlaying(true) => "Play (Space with panel focused)",
+                Verb::SetPlaying(false) => "Pause (Space with panel focused)",
+                _ => label,
+            };
             let button = tap(cx, label, Act::Music(Control::Command(verb)))
+                .tooltip(move |w, cx| gpui_component::tooltip::Tooltip::new(hint).build(w, cx))
                 .when(primary, |v| v.track_focus(&self.popover_toggle))
                 .when(matches!(verb, Verb::Previous), |v| {
                     v.track_focus(&self.popover_previous)
@@ -1199,9 +1225,21 @@ impl Hall {
             .aria_label("Study music")
             .when(p.ready() && !p.browser_visible(), |v| {
                 v.capture_key_down(cx.listener(|s, e: &KeyDownEvent, w, cx| {
-                    if e.keystroke.key == "tab"
+                    let panel_focused = s.player.focus.is_focused(w);
+                    if let Some(verb) = transport_shortcut(
+                        e.keystroke.key.as_str(),
+                        e.keystroke.modifiers,
+                        panel_focused,
+                        s.player.playback.state == State::Playing,
+                    ) {
+                        w.prevent_default();
+                        cx.stop_propagation();
+                        if !e.is_held {
+                            s.act(Act::Music(Control::Command(verb)), w, cx);
+                        }
+                    } else if e.keystroke.key == "tab"
                         && !e.keystroke.modifiers.shift
-                        && s.player.focus.is_focused(w)
+                        && panel_focused
                     {
                         let next = s.player.popover_previous.clone();
                         w.focus(&next, cx);
@@ -1499,6 +1537,27 @@ impl Hall {
 mod tests {
     use super::{Playback, Service, State};
     use std::process::Command;
+
+    #[test]
+    fn transport_shortcuts_preserve_button_activation_and_modified_keys() {
+        use super::{Modifiers, Verb, transport_shortcut};
+        let plain = Modifiers::default();
+        assert!(transport_shortcut("left", plain, true, false) == Some(Verb::Previous));
+        assert!(transport_shortcut("right", plain, false, true) == Some(Verb::Next));
+        for playing in [true, false] {
+            assert!(
+                transport_shortcut("space", plain, true, playing)
+                    == Some(Verb::SetPlaying(!playing))
+            );
+            assert!(transport_shortcut("space", plain, false, playing).is_none());
+        }
+        let shifted = Modifiers {
+            shift: true,
+            ..plain
+        };
+        assert!(transport_shortcut("left", shifted, true, false).is_none());
+        assert!(transport_shortcut("tab", plain, true, false).is_none());
+    }
 
     #[test]
     fn closed_spotify_stays_closed_until_explicit_launch() {

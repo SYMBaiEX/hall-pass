@@ -85,9 +85,9 @@ impl Hall {
 pub(super) struct ReaderSession {
     pub(super) pump: Pump,
     // Stage tabs unmount their panes. Keep each position until reset_workspace.
-    overview_scroll: ScrollHandle,
-    reading_scroll: ScrollHandle,
-    example_scroll: ScrollHandle,
+    pub(super) overview_scroll: ScrollHandle,
+    pub(super) reading_scroll: ScrollHandle,
+    pub(super) example_scroll: ScrollHandle,
     input: Option<Entity<InputState>>,
     input_events: Option<Subscription>,
     prediction: Option<(usize, String)>,

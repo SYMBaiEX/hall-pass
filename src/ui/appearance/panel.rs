@@ -314,7 +314,7 @@ impl Hall {
             "Navigation",
             &[
                 ("Search Hall Pass", "⌘ K"),
-                ("Search this list", "⌘ F"),
+                ("Search list or Guide", "⌘ F"),
                 ("Back", "⌘ ["),
                 ("Forward", "⌘ ]"),
                 ("Toggle sidebar", "⌥ ⌘ S"),
@@ -324,7 +324,9 @@ impl Hall {
             "Settings",
             &[
                 ("Open or close", "⌘ ,"),
-                ("Switch tabs", "⌘ 1–8"),
+                ("Go to tab", "⌘ 1–8"),
+                ("Next tab", "⌃ Tab"),
+                ("Previous tab", "⌃ ⇧ Tab"),
                 ("Undo last change", "⌘ Z"),
                 ("Close", "Esc"),
             ],
@@ -343,7 +345,19 @@ impl Hall {
             .child(browsing.gap(px(space::SM)))
             .child(group(
                 "Lessons",
-                &[("Run a check", "⌘ Return"), ("Submit answer", "⇧ ⌘ Return")],
+                &[
+                    ("Switch focused tabs", "← →"),
+                    ("First or last tab", "Home End"),
+                    ("Run a check", "⌘ Return"),
+                    ("Submit answer", "⇧ ⌘ Return"),
+                ],
+            ))
+            .child(group(
+                "Study music",
+                &[
+                    ("Previous or next track", "← →"),
+                    ("Play or pause with panel focused", "Space"),
+                ],
             ))
     }
 
@@ -697,10 +711,18 @@ impl Hall {
                         platform: true,
                         ..Default::default()
                     };
-                    if e.keystroke.modifiers != command {
-                        return;
-                    }
+                    let modifiers = e.keystroke.modifiers;
+                    let cycle = Modifiers {
+                        control: true,
+                        shift: modifiers.shift,
+                        ..Default::default()
+                    };
                     let change = match e.keystroke.key.as_str() {
+                        "tab" if modifiers == cycle => {
+                            let step = if modifiers.shift { KEYS_TAB } else { 1 };
+                            Change::Tab((s.settings.tab + step) % (KEYS_TAB + 1))
+                        }
+                        _ if modifiers != command => return,
                         "z" if s.settings.undo.is_some()
                             && !s.settings.hex.read(cx).focus_handle(cx).is_focused(w)
                             && !s.settings.glow_hex.read(cx).focus_handle(cx).is_focused(w) =>
