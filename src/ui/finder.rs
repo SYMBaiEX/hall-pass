@@ -120,6 +120,65 @@ fn workshop_match(query: &str) -> bool {
 }
 
 #[cfg(target_os = "macos")]
+fn practice_matches(query: &str) -> Vec<Entry> {
+    // Don't crowd out course hits for broad queries such as "practice" or "code".
+    let terms: Vec<_> = query.split_whitespace().collect();
+    if !terms.iter().any(|t| t.len() >= 3) {
+        return Vec::new();
+    }
+    [
+        (
+            "Bookmarks",
+            "Saved exercises",
+            "bookmarks saved favorites",
+            "bookmark",
+        ),
+        ("Due", "Review due", "due review scheduled", "clock"),
+        (
+            "Missed",
+            "Retry missed exercises",
+            "retry missed mistakes incorrect",
+            "rotate-ccw",
+        ),
+        (
+            "History",
+            "Practice history",
+            "history submissions attempts recent",
+            "clock",
+        ),
+        ("Started", "Started exercises", "started progress", "play"),
+        (
+            "Unfinished",
+            "Unfinished exercises",
+            "unfinished incomplete",
+            "circle",
+        ),
+        ("Code", "Coding exercises", "code coding", "code"),
+        ("Labs", "Practice labs", "labs", "flask-conical"),
+    ]
+    .into_iter()
+    .filter_map(|(filter, label, aliases, icon)| {
+        if matches!(filter, "Code" | "Labs") && terms.len() == 1 {
+            return None;
+        }
+        let specific = terms.iter().any(|term| {
+            aliases
+                .split_whitespace()
+                .any(|word| word.starts_with(*term))
+        });
+        let matches = specific
+            && terms.iter().copied().all(|term| {
+                ["practice", "exercises"]
+                    .into_iter()
+                    .chain(aliases.split_whitespace())
+                    .any(|word| word.starts_with(term))
+            });
+        matches.then(|| Entry::new(label, "Practice", icon, Act::PickPractice(filter)))
+    })
+    .collect()
+}
+
+#[cfg(target_os = "macos")]
 fn setting_matches(query: &str) -> Vec<Entry> {
     let panels = [
         (
@@ -402,6 +461,10 @@ impl FinderHost {
         }
         #[cfg(target_os = "macos")]
         entries.extend(setting_matches(&q));
+        #[cfg(target_os = "macos")]
+        if !self.lib.modules.is_empty() {
+            entries.extend(practice_matches(&q));
+        }
         #[cfg(target_os = "macos")]
         if workshop_match(&q) {
             entries.push(Entry::new(

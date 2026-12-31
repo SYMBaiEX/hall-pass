@@ -136,7 +136,7 @@ impl ReaderSession {
 impl Hall {
     pub(in crate::ui) fn stage_tabs(&self, l: &Lesson, cx: &Cx) -> Div {
         let compact = viewport().inner() < 510.;
-        let options = [
+        let stages: Vec<_> = [
             Stage::Overview,
             Stage::Read,
             Stage::Example,
@@ -144,18 +144,58 @@ impl Hall {
         ]
         .into_iter()
         .filter(|&s| s != Stage::Example || !l.example.trim().is_empty())
-        .map(|stage| {
-            (
-                stage.label(compact),
-                stage.label(false).to_owned(),
-                stage == self.lesson_stage,
-                Act::LessonStage(stage),
-            )
-        })
         .collect();
-        kit::segments(cx, "lesson-stages", options)
-            .flex_none()
-            .h(px(40.))
+        let options = stages
+            .iter()
+            .copied()
+            .map(|stage| {
+                (
+                    stage.label(compact),
+                    stage.label(false).to_owned(),
+                    stage == self.lesson_stage,
+                    Act::LessonStage(stage),
+                )
+            })
+            .collect();
+        // Keep arrow keys local to the tab strip. The reader also hosts
+        // predictions, notes and code editors that need their own cursor keys.
+        let strip = kit::segments(cx, "lesson-stages", options)
+            .id("lesson-stage-navigation")
+            .tab_index(0)
+            .role(Role::Group)
+            .aria_label(format!(
+                "Lesson sections, {} selected. Use left and right arrows to change sections.",
+                self.lesson_stage.label(false)
+            ))
+            .rounded(px(look().corner(radius::CONTROL)))
+            .focus_visible(|v| v.border_1().border_color(rgb(colors().accent)))
+            .on_key_down(cx.listener(move |s, event: &KeyDownEvent, w, cx| {
+                if event.keystroke.modifiers != Modifiers::default() {
+                    return;
+                }
+                let Some(index) = stages.iter().position(|stage| *stage == s.lesson_stage) else {
+                    return;
+                };
+                let target = match event.keystroke.key.as_str() {
+                    "left" => index.saturating_sub(1),
+                    "right" => (index + 1).min(stages.len() - 1),
+                    "home" => 0,
+                    "end" => stages.len() - 1,
+                    _ => return,
+                };
+                cx.stop_propagation();
+                w.prevent_default();
+                if target != index && !event.is_held {
+                    let focus = w.focused(cx);
+                    s.act(Act::LessonStage(stages[target]), w, cx);
+                    // Clicks move focus into the new section. Keyboard users
+                    // can keep moving along the strip until they tab away.
+                    if let Some(focus) = focus {
+                        w.focus(&focus, cx);
+                    }
+                }
+            }));
+        row().flex_none().h(px(40.)).child(strip)
     }
 
     pub(in crate::ui) fn guided_page(

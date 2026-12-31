@@ -250,7 +250,11 @@ impl Hall {
     pub(super) fn act(&mut self, a: Act, w: &mut Window, cx: &mut Cx) {
         use Act::*;
         #[cfg(target_os = "macos")]
-        if self.finder.open && matches!(a, OpenWorkshop | Settings(appearance::Change::OpenTab(_)))
+        if self.finder.open
+            && matches!(
+                a,
+                PickPractice(_) | OpenWorkshop | Settings(appearance::Change::OpenTab(_))
+            )
         {
             self.toggle_finder(w, cx);
         }
@@ -413,6 +417,13 @@ impl Hall {
             Back => self.revisit(false, w, cx),
             Forward => self.revisit(true, w, cx),
             Finder => self.toggle_finder(w, cx),
+            #[cfg(target_os = "macos")]
+            PickPractice(filter) => {
+                self.go(Page::Practice, w, cx);
+                self.clear_filters(String::new(), w, cx);
+                self.filter = filter.into();
+                w.focus(&self.focus, cx);
+            }
             Pick(dest) => {
                 self.toggle_finder(w, cx);
                 if self.blocked(&dest, false, cx) {

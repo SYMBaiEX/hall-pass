@@ -13,6 +13,8 @@ struct Destination {
 }
 
 enum MenuEntry {
+    #[cfg(target_os = "macos")]
+    Bookmark(String, bool),
     Separator,
     Heading(String),
     Target(Destination),
@@ -63,6 +65,23 @@ fn selector(
                 .scrollable(true);
             for entry in &choices {
                 let item = match entry {
+                    #[cfg(target_os = "macos")]
+                    MenuEntry::Bookmark(key, saved) => {
+                        let hall = hall.clone();
+                        let key = key.clone();
+                        let label = if *saved {
+                            "Remove lesson bookmark"
+                        } else {
+                            "Bookmark this lesson"
+                        };
+                        PopupMenuItem::new(label).on_click(move |_, w, app| {
+                            let _ = hall.update(app, |s, cx| {
+                                if matches!(&s.page, Page::Study(active) if active == &key) {
+                                    s.act(Act::Bookmark, w, cx);
+                                }
+                            });
+                        })
+                    }
                     MenuEntry::Separator => PopupMenuItem::separator(),
                     MenuEntry::Heading(label) => PopupMenuItem::label(label.clone()),
                     MenuEntry::Target(dest) => destination_item(&hall, dest),
@@ -242,6 +261,13 @@ impl Hall {
         let mut chapters = vec![];
         let mut lessons = vec![];
         let mut outline = vec![];
+        #[cfg(target_os = "macos")]
+        if width < 500. {
+            outline.push(MenuEntry::Bookmark(
+                uid.clone(),
+                self.p.bookmarks.contains(&uid),
+            ));
+        }
         let mut chapter_number = 1;
         let mut lesson_number = 1;
         let mut current = 0;
@@ -269,9 +295,14 @@ impl Hall {
                 let status = if passed { " · Complete" } else { "" };
                 let active = key == uid;
                 if combined_outline {
+                    let saved = if cfg!(target_os = "macos") && self.p.bookmarks.contains(&key) {
+                        " · Saved"
+                    } else {
+                        ""
+                    };
                     chapter_lessons.push(Destination {
                         uid: key.clone(),
-                        label: format!("{}. {}{status}", i + 1, lesson.title),
+                        label: format!("{}. {}{status}{saved}", i + 1, lesson.title),
                         current: active,
                     });
                 }
@@ -318,7 +349,13 @@ impl Hall {
             || (!l.exercise.portfolio() && self.notebook.is_none())
         {
             let compact = width < 850.;
+            let show_bookmark = width >= 500.;
             let available = if compact { width - 237. } else { width - 627. };
+            let available = if show_bookmark {
+                available - control_height() - space::XS
+            } else {
+                available
+            };
             let line = format!(
                 "{}  ·  Lesson {} of {}",
                 h.title,
@@ -344,6 +381,14 @@ impl Hall {
                     Act::Go(Page::Syllabus(m.id.clone(), c.id.clone())),
                 ))
                 .child(menu)
+                .when(show_bookmark, |v| {
+                    let (label, glyph) = if self.p.bookmarks.contains(&uid) {
+                        ("Remove lesson bookmark", "bookmark-check")
+                    } else {
+                        ("Bookmark this lesson", "bookmark")
+                    };
+                    v.child(nav_icon(cx, label, glyph, Act::Bookmark))
+                })
                 .child(div().flex_1().min_w_0())
                 .when_some(previous, |v, key| {
                     v.child(nav_icon(

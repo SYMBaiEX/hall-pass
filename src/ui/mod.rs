@@ -374,6 +374,8 @@ enum Act {
     Forward,
     Finder,
     Pick(Page),
+    #[cfg(target_os = "macos")]
+    PickPractice(&'static str),
     SearchCourses(String),
     BrowsePath(String),
     ClearFilters,
@@ -428,6 +430,9 @@ enum Act {
     Motion,
 }
 struct Visit {
+    // Keep just the positions, never prediction text, subscriptions or images.
+    #[cfg(target_os = "macos")]
+    reading_offsets: [Point<Pixels>; 3],
     #[cfg(target_os = "macos")]
     lesson_stage: mac::Stage,
     #[cfg(target_os = "macos")]
@@ -915,6 +920,12 @@ impl Hall {
         let study = matches!(self.page, Page::Study(_));
         Visit {
             #[cfg(target_os = "macos")]
+            reading_offsets: [
+                self.reader_session.overview_scroll.offset(),
+                self.reader_session.reading_scroll.offset(),
+                self.reader_session.example_scroll.offset(),
+            ],
+            #[cfg(target_os = "macos")]
             lesson_stage: self.lesson_stage,
             #[cfg(target_os = "macos")]
             example_part: self.example_part,
@@ -963,6 +974,10 @@ impl Hall {
         self.go_with_pane(visit.page, Some(visit.show_task), w, cx);
         #[cfg(target_os = "macos")]
         if study && matches!(self.page, Page::Study(_)) {
+            let [overview, reading, example] = visit.reading_offsets;
+            self.reader_session.overview_scroll.set_offset(overview);
+            self.reader_session.reading_scroll.set_offset(reading);
+            self.reader_session.example_scroll.set_offset(example);
             self.lesson_stage = visit.lesson_stage;
             self.example_part = visit.example_part;
             self.show_task = visit.show_task;
